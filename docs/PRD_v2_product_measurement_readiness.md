@@ -27,9 +27,9 @@ It models a product vertical as a measurement graph (metrics, the decisions they
 v2 has two uses by design:
 
 - The public repo is an org-agnostic engine plus sample packs.
-- A private deployment maps a real organization's OKRs, KPIs, dashboards and metric definitions into the same schema, using local packs that never enter the public repo.
+- To use it on real OKRs, KPIs and metric definitions, write them in the same schema and keep those packs out of any public repo.
 
-The same code runs both. No company-specific logic, names or data live in the public repo.
+No company-specific logic, names or data live in this repo.
 
 ## 3. What v1 misses, and what stays
 

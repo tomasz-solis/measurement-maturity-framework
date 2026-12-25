@@ -20,7 +20,7 @@ A v2 vertical measurement pack models one product area as a graph: metrics, the 
 
 MetricReady doesn't judge whether a team has too many or too few metrics. Metric count is never a scoring input. Problems are counted instead: orphaned metrics, missing roles, decisions with no metric.
 
-The public repo is company-agnostic (engine and sample packs). A private deployment maps real OKRs, KPIs and metric definitions into the same schema, using local packs that never enter a public repo.
+The public repo is company-agnostic (engine and sample packs). To use it on your own OKRs, KPIs and metric definitions, write them in the same schema and keep those packs out of any public repo.
 
 Three sample packs. All have well-defined metrics, but only one is decision-ready:
 
