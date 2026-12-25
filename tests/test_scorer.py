@@ -49,14 +49,15 @@ class TestBasicScoring:
 
     def test_minimal_metric_scores_lower(self):
         """A metric with only id and name loses points for every missing field."""
-        # Missing: accountable (-5), sql (-5), tests (-5),
-        #          description (-3), grain (-2), unit (-2) = 78
+        # Missing: tier (-10), accountable (-5), sql (-5), tests (-5),
+        #          description (-3), grain (-2), unit (-2) = 68, capped at 39
         pack = {"metrics": [{"id": "minimal", "name": "Minimal Metric"}]}
         result = score_pack(pack)
 
         config = _config()
         expected = (
             config.base_score
+            - config.deductions["missing_tier"]
             - config.deductions["missing_accountable"]
             - config.deductions["missing_sql"]
             - config.deductions["missing_tests"]
@@ -64,8 +65,9 @@ class TestBasicScoring:
             - config.deductions.get("missing_grain", 0)
             - config.deductions.get("missing_unit", 0)
         )
-        assert result.pack_score == float(expected)
-        assert len(result.metric_scores[0].gaps) == 6
+        assert result.uncapped_score == float(expected)
+        assert result.pack_score == config.cap_for_missing(3)
+        assert len(result.metric_scores[0].gaps) == 7
 
     def test_v0_tier_deduction(self):
         """V0 tier should deduct points relative to the same metric at V1."""
@@ -155,15 +157,7 @@ class TestPackScoring:
         """pack_score blends average and minimum per the floor-weight formula."""
         # m1 is fully defined (100). m2 has only id and name.
         config = _config()
-        m2_score = float(
-            config.base_score
-            - config.deductions["missing_accountable"]
-            - config.deductions["missing_sql"]
-            - config.deductions["missing_tests"]
-            - config.deductions.get("missing_description", 0)
-            - config.deductions.get("missing_grain", 0)
-            - config.deductions.get("missing_unit", 0)
-        )
+        m2_score = config.cap_for_missing(3)  # no owner, SQL or tests
 
         pack = {"metrics": [_full_metric("m1"), {"id": "m2", "name": "M2"}]}
         result = score_pack(pack)
@@ -202,7 +196,9 @@ class TestPackScoring:
         result = score_pack(pack)
 
         assert len(result.metric_scores) == 2
-        assert result.metric_scores[0].score < result.metric_scores[1].score
+        first, second = result.metric_scores
+        assert first.uncapped_score < second.uncapped_score
+        assert first.score == second.score  # both capped: nothing to rest on
 
 
 # ---------------------------------------------------------------------------
@@ -220,9 +216,11 @@ class TestScoringContract:
 
         def score(**kwargs) -> float:
             return (
-                score_pack({"metrics": [{"id": "m", "name": "M", **kwargs}]})
+                score_pack(
+                    {"metrics": [{"id": "m", "name": "M", "tier": "V1", **kwargs}]}
+                )
                 .metric_scores[0]
-                .score
+                .uncapped_score
             )
 
         full = score(
@@ -433,7 +431,8 @@ class TestSqlSplitByImplementationType:
         """Backward compat: metric without implementation_type gets -5 (missing_sql)."""
         pack = {"metrics": [_no_sql_metric()]}
         result = score_pack(pack)
-        assert result.metric_scores[0].score == 95.0  # 100 - 5
+        assert result.metric_scores[0].uncapped_score == 95.0  # 100 - 5
+        assert result.metric_scores[0].score == 79.0  # no SQL
         assert "missing_sql" in result.metric_scores[0].gaps
         assert "missing_sql_temporary" not in result.metric_scores[0].gaps
         assert "missing_sql_structural" not in result.metric_scores[0].gaps
@@ -443,8 +442,9 @@ class TestSqlSplitByImplementationType:
         metric = _no_sql_metric(implementation_type="v0_proxy", tier="V0")
         pack = {"metrics": [metric]}
         result = score_pack(pack)
-        # tier_v0 (-10) + missing_sql_temporary (-3) = 87
-        assert result.metric_scores[0].score == 87.0
+        # tier_v0 (-10) + missing_sql_temporary (-3) = 87, capped for no SQL
+        assert result.metric_scores[0].uncapped_score == 87.0
+        assert result.metric_scores[0].score == 79.0
         assert "missing_sql_temporary" in result.metric_scores[0].gaps
         assert "missing_sql" not in result.metric_scores[0].gaps
 
@@ -453,8 +453,9 @@ class TestSqlSplitByImplementationType:
         metric = _no_sql_metric(implementation_type="spreadsheet")
         pack = {"metrics": [metric]}
         result = score_pack(pack)
-        # missing_sql_structural (-12) = 88
-        assert result.metric_scores[0].score == 88.0
+        # missing_sql_structural (-12) = 88, capped for no SQL
+        assert result.metric_scores[0].uncapped_score == 88.0
+        assert result.metric_scores[0].score == 79.0
         assert "missing_sql_structural" in result.metric_scores[0].gaps
         assert "missing_sql" not in result.metric_scores[0].gaps
 

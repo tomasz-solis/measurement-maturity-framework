@@ -1,6 +1,14 @@
-# Streamlit theme. The detailed look is injected via mmf/theme.css; this only
-# sets the accent so default widgets (buttons, radios, checkboxes) stop using
-# Streamlit's red primaryColor, which clashes with the blue/mint palette.
+# The app ships one light design (mmf/theme.css): paper and ink. Without pinning,
+# Streamlit follows the viewer's system setting and renders its dark base, which
+# leaves ink text unreadable.
 [theme]
 base = "light"
-primaryColor = "#4f6dff"
+primaryColor = "#15171a"
+backgroundColor = "#f1f2f2"
+secondaryBackgroundColor = "#e6e8e9"
+textColor = "#15171a"
+borderColor = "#c6c9cc"
+
+# Matches MAX_UPLOAD_BYTES in app.py, so the uploader states the real limit.
+[server]
+maxUploadSize = 1

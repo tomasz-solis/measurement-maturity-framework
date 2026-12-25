@@ -2,7 +2,7 @@
 #
 # Purpose: show what a decision-ready measurement system looks like.
 # Designed outcome: 2/2 decisions decision-ready, overall band "Decision-ready",
-# no dimension rated Weak. See docs/V2_SCORING_METHODOLOGY.md (discriminant test).
+# no dimension rated Weak. See docs/V2_SCORING_METHODOLOGY.md (designed-case test).
 #
 # Org-agnostic and deliberately small/varied in shape. Do not read into the counts.
 
@@ -60,11 +60,16 @@ metrics:
     depends_on: [setup_completed_event, first_value_event]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM setup_events
-        WHERE event = 'first_value' AND days_since_signup <= 14
+        SELECT COUNT(DISTINCT a.account_id) FROM accounts a
+        JOIN setup_events e ON e.account_id = a.account_id
+        WHERE e.event = 'first_value'
+          AND e.days_since_signup <= 14
+          AND a.signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND a.signup_at < CURRENT_DATE - INTERVAL '14 days'
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM accounts
-        WHERE signup_at >= CURRENT_DATE - INTERVAL '90 days'
+        WHERE signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND signup_at < CURRENT_DATE - INTERVAL '14 days'
     tests:
       - { type: not_null }
       - { type: range, field: value, min: 0, max: 100 }
@@ -77,7 +82,7 @@ metrics:
     tier: V1
     status: active
     accountable: Onboarding Product Team
-    description: Share of new accounts that complete the core setup checklist.
+    description: Share of new accounts that complete the core setup checklist within 14 days of signup.
     unit: percent
     grain: account
     direction: higher_is_better
@@ -86,11 +91,16 @@ metrics:
     depends_on: [setup_completed_event]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM setup_events
-        WHERE event = 'core_setup_completed'
+        SELECT COUNT(DISTINCT a.account_id) FROM accounts a
+        JOIN setup_events e ON e.account_id = a.account_id
+        WHERE e.event = 'core_setup_completed'
+          AND e.days_since_signup <= 14
+          AND a.signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND a.signup_at < CURRENT_DATE - INTERVAL '14 days'
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM accounts
-        WHERE signup_at >= CURRENT_DATE - INTERVAL '90 days'
+        WHERE signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND signup_at < CURRENT_DATE - INTERVAL '14 days'
     tests:
       - { type: not_null }
       - { type: range, field: value, min: 0, max: 100 }
@@ -101,7 +111,7 @@ metrics:
     tier: V1
     status: active
     accountable: Onboarding Product Team
-    description: Median hours from signup to first successful core action.
+    description: Median hours from signup to first successful core action, among accounts that reach it within 14 days.
     unit: hours
     grain: account
     direction: lower_is_better
@@ -109,10 +119,13 @@ metrics:
     depends_on: [first_value_event]
     sql:
       value: |
-        SELECT account_id,
-               EXTRACT(EPOCH FROM (first_value_at - signup_at)) / 3600.0 AS hours_ttfv
+        SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (
+          ORDER BY EXTRACT(EPOCH FROM (first_value_at - signup_at)) / 3600.0
+        )
         FROM accounts
-        WHERE first_value_at IS NOT NULL
+        WHERE first_value_at < signup_at + INTERVAL '14 days'
+          AND signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND signup_at < CURRENT_DATE - INTERVAL '14 days'
     tests:
       - { type: not_null, field: hours_ttfv }
       - { type: range, field: hours_ttfv, min: 0, max: 720 }
@@ -131,11 +144,15 @@ metrics:
     depends_on: [support_ticket_link]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM support_tickets
-        WHERE days_since_signup <= 14
+        SELECT COUNT(DISTINCT a.account_id) FROM accounts a
+        JOIN support_tickets e ON e.account_id = a.account_id
+        WHERE e.days_since_signup <= 14
+          AND a.signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND a.signup_at < CURRENT_DATE - INTERVAL '14 days'
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM accounts
-        WHERE signup_at >= CURRENT_DATE - INTERVAL '14 days'
+        WHERE signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND signup_at < CURRENT_DATE - INTERVAL '14 days'
     tests:
       - { type: not_null }
       - { type: range, field: value, min: 0, max: 100 }

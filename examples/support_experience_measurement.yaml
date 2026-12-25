@@ -119,9 +119,13 @@ metrics:
     depends_on: [support_events]
     sql:
       numerator: |
-        SELECT COUNT(*) FROM support_contacts WHERE reopened_within_7d = true
+        SELECT COUNT(*) FROM support_contacts
+        WHERE resolved = true AND reopened_within_7d = true
+          AND resolved_at < CURRENT_DATE - INTERVAL '7 days'
       denominator: |
-        SELECT COUNT(*) FROM support_contacts WHERE resolved = true
+        SELECT COUNT(*) FROM support_contacts
+        WHERE resolved = true
+          AND resolved_at < CURRENT_DATE - INTERVAL '7 days'
     tests:
       - { type: not_null }
       - { type: range, field: value, min: 0, max: 100 }

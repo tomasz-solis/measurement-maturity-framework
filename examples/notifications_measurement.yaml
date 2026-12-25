@@ -58,7 +58,8 @@ metrics:
     depends_on: [notification_events]
     sql:
       numerator: |
-        SELECT COUNT(*) FROM notifications WHERE opened = true
+        SELECT COUNT(*) FROM notifications
+        WHERE delivered = true AND opened = true
       denominator: |
         SELECT COUNT(*) FROM notifications WHERE delivered = true
     tests:
@@ -79,7 +80,8 @@ metrics:
     depends_on: [notification_events]
     sql:
       numerator: |
-        SELECT COUNT(*) FROM notifications WHERE clicked = true
+        SELECT COUNT(*) FROM notifications
+        WHERE opened = true AND clicked = true
       denominator: |
         SELECT COUNT(*) FROM notifications WHERE opened = true
     tests:
@@ -122,7 +124,10 @@ metrics:
     depends_on: [notification_events]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM notification_settings WHERE enabled = false
+        SELECT COUNT(DISTINCT s.account_id) FROM notification_settings s
+        JOIN active_accounts a ON a.account_id = s.account_id
+        WHERE s.enabled = false
+          AND s.disabled_at >= DATE_TRUNC('week', CURRENT_DATE)
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM active_accounts
     tests:

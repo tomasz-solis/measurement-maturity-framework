@@ -1,27 +1,24 @@
-"""Bayesian robustness analysis for measurement-maturity-framework.
-
-This script runs the full Bayesian analysis end-to-end and saves outputs
-that feed directly into analysis/bayesian_robustness.ipynb. Running this
-file regenerates the notebook-ready figures and tables.
+"""Weight sensitivity (Monte Carlo) for measurement-maturity-framework.
 
 Outputs
 -------
+analysis/weight_sensitivity.json
+    The published numbers. Committed, and checked by a test.
 analysis/outputs/synthetic_summary.csv
-    Per-pack summary: rule-based, posterior mean, CI bounds, std.
-analysis/outputs/rank_correlation.txt
-    Spearman rho and Kendall tau between rule-based and posterior rankings.
+    Per pack: default-weight uncapped score, mean and range across draws.
 analysis/outputs/divergence_table.csv
-    Packs where |posterior_mean - rule_based| is largest.
-analysis/outputs/posterior_distributions.png
-    Small-multiples of posterior densities for selected packs.
+    Packs where |mean - default| is largest.
+analysis/outputs/score_distributions.png
+    Score histograms for selected packs.
 analysis/outputs/ci_width_vs_gap_count.png
-    CI width as a function of total gap count.
-analysis/outputs/rule_based_vs_posterior_scatter.png
-    Scatter of rule-based vs posterior mean scores.
+    Range width against total gap count.
+analysis/outputs/default_vs_mean_scatter.png
+    Default-weight score against the mean across draws.
 """
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -29,12 +26,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import yaml
-from scipy.stats import kendalltau, spearmanr
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from mmf.bayesian_scoring import score_pack_bayesian  # noqa: E402
+from mmf.bayesian_scoring import score_pack_bayesian, weight_sensitivity  # noqa: E402
 from mmf.scoring import score_pack  # noqa: E402
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "synthetic_packs"
@@ -44,6 +40,8 @@ OUTPUTS.mkdir(exist_ok=True, parents=True)
 N_SAMPLES = 3000
 SEED = 42
 CI_LEVEL = 0.90
+SENSITIVITY_SAMPLES = 2000
+SENSITIVITY_PATH = REPO_ROOT / "analysis" / "weight_sensitivity.json"
 
 
 def _count_gaps(pack: dict) -> int:
@@ -68,7 +66,7 @@ def build_summary() -> pd.DataFrame:
                 "n_metrics": len(pack.get("metrics", [])),
                 "total_gaps": _count_gaps(pack),
                 "rule_based": r.rule_based_score,
-                "posterior_mean": r.point_estimate,
+                "mean_score": r.point_estimate,
                 "ci_lower": r.ci_lower,
                 "ci_upper": r.ci_upper,
                 "ci_width": r.ci_upper - r.ci_lower,
@@ -79,22 +77,27 @@ def build_summary() -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("rule_based", ascending=False).reset_index(drop=True)
 
 
-def rank_correlation(summary: pd.DataFrame) -> dict:
-    """Compute rank agreement between rule-based and posterior mean scores."""
-    rho, p_rho = spearmanr(summary["rule_based"], summary["posterior_mean"])
-    tau, p_tau = kendalltau(summary["rule_based"], summary["posterior_mean"])
-    return {"spearman_rho": rho, "spearman_p": p_rho, "kendall_tau": tau, "kendall_p": p_tau}
+def write_sensitivity() -> dict:
+    """Compute the published sensitivity numbers and save them."""
+    packs = [
+        yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in sorted(FIXTURES.glob("*.yaml"))
+    ]
+    result = weight_sensitivity(packs, n_samples=SENSITIVITY_SAMPLES, seed=SEED)
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    SENSITIVITY_PATH.write_text(text, encoding="utf-8", newline="\n")
+    return result
 
 
 def plot_scatter(summary: pd.DataFrame, out_path: Path) -> None:
-    """Scatter of rule-based vs posterior-mean scores with CI bars."""
+    """Scatter of default-weight score against the mean across draws."""
     fig, ax = plt.subplots(figsize=(7, 6))
     ax.errorbar(
         summary["rule_based"],
-        summary["posterior_mean"],
+        summary["mean_score"],
         yerr=[
-            summary["posterior_mean"] - summary["ci_lower"],
-            summary["ci_upper"] - summary["posterior_mean"],
+            summary["mean_score"] - summary["ci_lower"],
+            summary["ci_upper"] - summary["mean_score"],
         ],
         fmt="o",
         capsize=3,
@@ -104,9 +107,9 @@ def plot_scatter(summary: pd.DataFrame, out_path: Path) -> None:
     )
     lims = [summary["rule_based"].min() - 3, 102]
     ax.plot(lims, lims, "--", color="gray", alpha=0.5, label="y = x")
-    ax.set_xlabel("Rule-based score")
-    ax.set_ylabel("Bayesian posterior mean (with 90% CI)")
-    ax.set_title("Rule-based vs Bayesian posterior across synthetic packs")
+    ax.set_xlabel("Default-weight score (uncapped)")
+    ax.set_ylabel("Mean across draws (with 90% range)")
+    ax.set_title("Default weights against drawn weights, synthetic packs")
     ax.set_xlim(lims)
     ax.set_ylim(lims)
     ax.legend()
@@ -117,23 +120,23 @@ def plot_scatter(summary: pd.DataFrame, out_path: Path) -> None:
 
 
 def plot_ci_width_vs_gaps(summary: pd.DataFrame, out_path: Path) -> None:
-    """CI width as a function of total gap count in the pack."""
+    """Range width as a function of total gap count in the pack."""
     fig, ax = plt.subplots(figsize=(7, 5))
     ax.scatter(summary["total_gaps"], summary["ci_width"], color="#0277bd", alpha=0.7)
     ax.set_xlabel("Total gaps across all metrics in pack")
-    ax.set_ylabel("90% CI width (score points)")
-    ax.set_title("Score uncertainty grows with gap count")
+    ax.set_ylabel("90% range width (score points)")
+    ax.set_title("Score spread against gap count")
     ax.grid(alpha=0.3)
     fig.tight_layout()
     fig.savefig(out_path, dpi=120)
     plt.close(fig)
 
 
-def plot_posterior_distributions(
+def plot_distributions(
     selected_packs: list[str],
     out_path: Path,
 ) -> None:
-    """Small multiples showing posterior densities for selected packs."""
+    """Small multiples showing score histograms for selected packs."""
     fig, axes = plt.subplots(1, len(selected_packs), figsize=(4 * len(selected_packs), 4), sharey=True)
     if len(selected_packs) == 1:
         axes = [axes]
@@ -152,18 +155,18 @@ def plot_posterior_distributions(
         draws = np.empty(N_SAMPLES)
         for i in range(N_SAMPLES):
             w = {k: samples[k][i] for k in samples}
-            draws[i] = _score_pack_with_weights(pack, config, w).pack_score
+            draws[i] = _score_pack_with_weights(pack, config, w).uncapped_score
 
-        rule_based = score_pack(pack).pack_score
+        rule_based = score_pack(pack).uncapped_score
         ax.hist(draws, bins=40, color="#0277bd", alpha=0.6, density=True)
-        ax.axvline(rule_based, color="red", linestyle="--", label=f"rule-based = {rule_based:.1f}")
-        ax.axvline(np.mean(draws), color="black", linestyle="-", alpha=0.6, label=f"posterior mean = {np.mean(draws):.1f}")
+        ax.axvline(rule_based, color="red", linestyle="--", label=f"default = {rule_based:.1f}")
+        ax.axvline(np.mean(draws), color="black", linestyle="-", alpha=0.6, label=f"mean = {np.mean(draws):.1f}")
         ax.set_title(name, fontsize=10)
         ax.set_xlabel("Pack score")
         ax.legend(fontsize=8)
         ax.grid(alpha=0.3)
-    axes[0].set_ylabel("Posterior density")
-    fig.suptitle("Posterior pack-score distributions across the quality spectrum", y=1.02)
+    axes[0].set_ylabel("Density")
+    fig.suptitle("Pack scores under drawn weights", y=1.02)
     fig.tight_layout()
     fig.savefig(out_path, dpi=120, bbox_inches="tight")
     plt.close(fig)
@@ -171,38 +174,27 @@ def plot_posterior_distributions(
 
 def main() -> None:
     """Run the full analysis and save all outputs."""
-    print(f"Running Bayesian robustness analysis on {len(list(FIXTURES.glob('*.yaml')))} synthetic packs")
-    print(f"  n_samples={N_SAMPLES}, seed={SEED}, ci_level={CI_LEVEL}")
+    print(f"Weight sensitivity on {len(list(FIXTURES.glob('*.yaml')))} synthetic packs")
+    print(json.dumps(write_sensitivity(), indent=2, sort_keys=True))
     print()
 
     summary = build_summary()
     summary.to_csv(OUTPUTS / "synthetic_summary.csv", index=False)
-    print(f"Wrote {OUTPUTS / 'synthetic_summary.csv'}")
-
-    corr = rank_correlation(summary)
-    with (OUTPUTS / "rank_correlation.txt").open("w") as f:
-        f.write(
-            f"Spearman rho = {corr['spearman_rho']:.4f} (p = {corr['spearman_p']:.2e})\n"
-            f"Kendall tau  = {corr['kendall_tau']:.4f} (p = {corr['kendall_p']:.2e})\n"
-        )
-    print(f"Spearman rho = {corr['spearman_rho']:.4f}")
-    print(f"Kendall tau  = {corr['kendall_tau']:.4f}")
-    print()
 
     # Top 5 divergences
     div = summary.reindex(
         summary["divergence"].abs().sort_values(ascending=False).index
     ).head(5)
     div.to_csv(OUTPUTS / "divergence_table.csv", index=False)
-    print("Top 5 divergences (|posterior - rule_based|):")
-    print(div[["pack", "rule_based", "posterior_mean", "divergence", "ci_width"]].to_string(index=False))
+    print("Top 5 divergences (|mean - default|):")
+    print(div[["pack", "rule_based", "mean_score", "divergence", "ci_width"]].to_string(index=False))
     print()
 
-    plot_scatter(summary, OUTPUTS / "rule_based_vs_posterior_scatter.png")
+    plot_scatter(summary, OUTPUTS / "default_vs_mean_scatter.png")
     plot_ci_width_vs_gaps(summary, OUTPUTS / "ci_width_vs_gap_count.png")
-    plot_posterior_distributions(
+    plot_distributions(
         ["prod_ready_03", "mixed_05", "early_02", "edge_single_worst"],
-        OUTPUTS / "posterior_distributions.png",
+        OUTPUTS / "score_distributions.png",
     )
     print(f"Wrote figures to {OUTPUTS}")
 

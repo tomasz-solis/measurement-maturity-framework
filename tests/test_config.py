@@ -179,18 +179,6 @@ class TestThresholdLabels:
         assert config.get_threshold_label(39) == "Not safe for decisions"
         assert config.get_threshold_label(0) == "Not safe for decisions"
 
-    def test_get_threshold_description(self):
-        """Threshold descriptions should be helpful"""
-        config = ScoringConfig()
-
-        desc_high = config.get_threshold_description(90)
-        assert len(desc_high) > 20
-        assert "definition" in desc_high.lower() or "guardrail" in desc_high.lower()
-
-        desc_low = config.get_threshold_description(30)
-        assert len(desc_low) > 20
-        assert "gap" in desc_low.lower() or "risk" in desc_low.lower()
-
 
 class TestConfigImmutability:
     """Test that config validation doesn't modify values"""

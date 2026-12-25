@@ -15,11 +15,13 @@ def build_strategy_mermaid(pack: Mapping[str, Any]) -> str:
       3. Lever/pillar subgraphs (growth and trust lanes)
       4. Connections and styling
 
-    Requires the pack to contain a ``strategy_board`` key.
-    ``impact_graph`` is optional but improves goal label resolution and
-    edge direction.
+    Returns "" when the pack has no ``strategy_board``. ``impact_graph`` is
+    optional but improves goal label resolution and edge direction. Ids are
+    reduced to safe node names so pack text cannot add Mermaid statements.
     """
-    sb = pack.get("strategy_board") or {}
+    sb = pack.get("strategy_board")
+    if not sb:
+        return ""
     ig = pack.get("impact_graph") or {}
     metrics_by_id: Dict[str, Dict[str, Any]] = {}
     for metric in pack.get("metrics", []) or []:
@@ -151,9 +153,11 @@ def build_vertical_strategy_mermaid(pack: Mapping[str, Any]) -> str:
                 lines.append(f"  o_{_safe(o['id'])} == ladders ==> g_{_safe(gid)}")
     lines.append("")
 
-    lines.append("  classDef metric fill:#eef2ff,stroke:#4f6dff,color:#10131a")
-    lines.append("  classDef okr fill:#e6f7f1,stroke:#1ecf9b,color:#10131a")
-    lines.append("  classDef outcome fill:#fff7e6,stroke:#d18a1f,color:#10131a")
+    lines.append("  classDef metric fill:#f1f2f2,stroke:#15171a,color:#15171a")
+    lines.append("  classDef okr fill:#e6e8e9,stroke:#15171a,color:#15171a")
+    lines.append(
+        "  classDef outcome fill:#f1f2f2,stroke:#15171a,stroke-width:3px,color:#15171a"
+    )
     if rendered_metrics:
         lines.append(
             "  class " + ",".join(f"m_{_safe(m)}" for m in rendered_metrics) + " metric"
@@ -166,10 +170,11 @@ def build_vertical_strategy_mermaid(pack: Mapping[str, Any]) -> str:
         lines.append(
             "  class " + ",".join(f"o_{_safe(o['id'])}" for o in outcomes) + " outcome"
         )
-    lines.append(f"  style {vnode} fill:#0d1015,stroke:#0d1015,color:#ffffff")
+    lines.append(f"  style {vnode} fill:#15171a,stroke:#15171a,color:#f1f2f2")
     for g in goals:
         lines.append(
-            f"  style g_{_safe(g['id'])} fill:#e0e0e0,stroke:#9e9e9e,color:#616161"
+            f"  style g_{_safe(g['id'])} fill:#f1f2f2,stroke:#5b6068,"
+            "color:#15171a,stroke-dasharray: 5 5"
         )
 
     return "\n".join(lines)
@@ -208,19 +213,19 @@ def _render_goals_subgraph(sb: Dict[str, Any], ig: Dict[str, Any]) -> List[str]:
 
     for gid in goal_ids:
         label = goal_labels.get(gid) or gid
-        lines.append(f'    {gid}["{_esc(label)}"]')
+        lines.append(f'    {_safe(gid)}["{_esc(label)}"]')
 
     # Prefer impact_graph goal-to-goal edges (correct causal direction)
     goal_edges = _goal_to_goal_edges(ig, set(goal_ids))
     if goal_edges:
         for frm, to in goal_edges:
-            lines.append(f"    {frm} -.-> {to}")
+            lines.append(f"    {_safe(frm)} -.-> {_safe(to)}")
     else:
         for link in goal_links_fallback:
             frm = link.get("from")
             to = link.get("to")
             if frm and to and frm in goal_ids and to in goal_ids:
-                lines.append(f"    {frm} -.-> {to}")
+                lines.append(f"    {_safe(frm)} -.-> {_safe(to)}")
 
     lines += ["  end", ""]
     return lines
@@ -238,7 +243,7 @@ def _render_success_node(sb: Dict[str, Any]) -> List[str]:
 
     return [
         "  %% --- THE GROUP GOAL ---",
-        f'  {success_id}["{label}"]',
+        f'  {_safe(success_id)}["{label}"]',
         "",
     ]
 
@@ -298,12 +303,12 @@ def _render_levers_subgraph(
                 continue
 
             card = _build_pillar_card(p, pid, pillar_number, metrics_by_id)
-            lines.append(f'    {pid}["{card}"]')
+            lines.append(f'    {_safe(pid)}["{card}"]')
 
             if is_growth:
-                growth_nodes.append(pid)
+                growth_nodes.append(_safe(pid))
             else:
-                trust_nodes.append(pid)
+                trust_nodes.append(_safe(pid))
 
         lines += ["  end", ""]
 
@@ -328,11 +333,11 @@ def _render_connections(
     lines: List[str] = ["  %% --- CONNECTIONS ---"]
 
     for pid in pillar_ids:
-        lines.append(f"  {pid} --> {success_id}")
+        lines.append(f"  {pid} --> {_safe(success_id)}")
 
     for e in ig.get("edges", []) or []:
         if e.get("from") == success_id and e.get("to") in goal_ids:
-            lines.append(f'  {success_id} == Impacts ==> {e.get("to")}')
+            lines.append(f"  {_safe(success_id)} == Impacts ==> {_safe(e['to'])}")
 
     lines.append("")
     return lines
@@ -348,8 +353,8 @@ def _render_styles(
     """Render all classDef, class, and style declarations."""
     lines: List[str] = [
         "  %% --- STYLING ---",
-        "  classDef kpi_growth fill:#e1f5fe,stroke:#0277bd,stroke-width:2px,color:#000",
-        "  classDef kpi_trust fill:#fff9c4,stroke:#fbc02d,stroke-width:2px,color:#000",
+        "  classDef kpi_growth fill:#f1f2f2,stroke:#15171a,stroke-width:1px,color:#15171a",
+        "  classDef kpi_trust fill:#e6e8e9,stroke:#15171a,stroke-width:3px,color:#15171a",
     ]
 
     if growth_nodes:
@@ -359,24 +364,24 @@ def _render_styles(
 
     for group in growth_groups:
         lines.append(
-            f"  style {group} fill:#ffffff,stroke:#0288d1,"
-            "stroke-width:1px,stroke-dasharray: 5 5,color:#01579b"
+            f"  style {group} fill:#f1f2f2,stroke:#5b6068,"
+            "stroke-width:1px,stroke-dasharray: 5 5,color:#15171a"
         )
     for group in trust_groups:
         lines.append(
-            f"  style {group} fill:#ffffff,stroke:#fbc02d,"
-            "stroke-width:1px,stroke-dasharray: 5 5,color:#f57f17"
+            f"  style {group} fill:#f1f2f2,stroke:#5b6068,"
+            "stroke-width:1px,stroke-dasharray: 5 5,color:#15171a"
         )
 
     lines.append(
-        "  style Context fill:#f5f5f5,stroke:#bdbdbd,"
-        "stroke-width:1px,color:#757575,stroke-dasharray: 5 5"
+        "  style Context fill:#f1f2f2,stroke:#5b6068,"
+        "stroke-width:1px,color:#5b6068,stroke-dasharray: 5 5"
     )
 
     for gid in goal_ids:
         lines.append(
-            f"  style {gid} fill:#e0e0e0,stroke:#9e9e9e,"
-            "color:#616161,stroke-width:2px,stroke-dasharray: 5 5"
+            f"  style {_safe(gid)} fill:#f1f2f2,stroke:#5b6068,"
+            "color:#15171a,stroke-width:2px,stroke-dasharray: 5 5"
         )
 
     return lines
@@ -490,5 +495,6 @@ def _strip_numeric_prefix(label: str) -> str:
 
 
 def _esc(text: str) -> str:
-    """Escape text for Mermaid labels - removes angle brackets, escapes quotes."""
-    return str(text).replace('"', "&quot;").replace("<", "").replace(">", "")
+    """Escape a Mermaid label: no newlines or angle brackets, quotes encoded."""
+    flat = " ".join(str(text).splitlines())
+    return flat.replace('"', "&quot;").replace("<", "").replace(">", "")

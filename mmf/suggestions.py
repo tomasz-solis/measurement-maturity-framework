@@ -7,6 +7,7 @@ import logging
 from typing import Any, Dict, List, Mapping, Set, Tuple
 
 from .config import ScoringConfig, load_config
+from .normalise import normalise_pack
 from .scoring import ScoreResult, MetricScore
 
 logger = logging.getLogger(__name__)
@@ -25,11 +26,8 @@ def deterministic_suggestions(
         len(score_result.metric_scores),
     )
     config = load_config()
-    metrics = pack.get("metrics", []) or []
     metrics_by_id: Dict[str, Dict[str, Any]] = {}
-    for metric in metrics:
-        if not isinstance(metric, dict):
-            continue
+    for metric in normalise_pack(pack)[0].get("metrics") or []:
         metric_id = metric.get("id")
         if isinstance(metric_id, str) and metric_id:
             metrics_by_id[metric_id] = metric
@@ -57,20 +55,28 @@ def deterministic_suggestions(
         # Tier note, only when it adds value
         if tier == "V0" and ms.score >= 70:
             items.append(
-                {
-                    "severity": "info",
-                    "priority": "3",
-                    "message": (
-                        "This is a solid V0. When the definition settles, do a V1 pass "
-                        "and add SQL plus a small test set."
-                    ),
-                }
+                {"severity": "info", "priority": "3", "message": _v0_note(ms.gaps)}
             )
 
         out[mid] = _dedupe(items)
 
     # Remove empty groups
     return {k: v for k, v in out.items() if v}
+
+
+def _v0_note(gaps: List[str]) -> str:
+    """Say what a V0 still needs before V1, naming only what it lacks."""
+    todo = [
+        text
+        for text, found in (
+            ("SQL", any(g.startswith("missing_sql") for g in gaps)),
+            ("a small test set", "missing_tests" in gaps),
+            ("an owner", "missing_accountable" in gaps),
+        )
+        if found
+    ]
+    add = f"add {' and '.join(todo)} and " if todo else ""
+    return f"This is a solid V0. When the definition settles, {add}move it to tier V1."
 
 
 def _good_signals(
@@ -203,6 +209,15 @@ def _gap_actions(gaps: List[str], tier: str) -> List[Dict[str, str]]:
                 "severity": "warning",
                 "priority": "1" if not is_v0 else "2",
                 "message": "Add 1 or 2 basic tests such as `not_null`, `freshness`, or `range`.",
+            }
+        )
+
+    if "missing_tier" in gaps:
+        actions.append(
+            {
+                "severity": "warning",
+                "priority": "2",
+                "message": "Add 'tier': V0 for a proxy, V1 once the definition is settled.",
             }
         )
 

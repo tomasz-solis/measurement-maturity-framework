@@ -1,0 +1,9 @@
+{
+  "band_change_share_mean": 0.05,
+  "band_change_share_p95": 0.185,
+  "n_packs": 27,
+  "n_samples": 2000,
+  "seed": 42,
+  "spearman_median": 0.99,
+  "spearman_p5": 0.978
+}

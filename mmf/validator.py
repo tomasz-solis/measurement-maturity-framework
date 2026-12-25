@@ -6,12 +6,9 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, TypedDict, cast
 
-try:
-    import sqlparse
-
-    SQLPARSE_AVAILABLE = True
-except ImportError:
-    SQLPARSE_AVAILABLE = False
+from .definitions import has_owner, has_sql, has_tests
+from .normalise import normalise_pack
+from .schema import V1_SCHEMA, V2_SCHEMA
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +57,10 @@ class ValidationResult:
 
 
 def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
-    """Validate a metric pack and return issues without mutating the input."""
-    metric_count = len(pack.get("metrics") or []) if isinstance(pack, dict) else 0
-    logger.debug("Validating pack with %d metric(s)", metric_count)
+    """Validate a metric pack and return issues without mutating the input.
+
+    The returned ``pack`` is the normalised copy, safe to score and render.
+    """
     issues: List[ValidationIssue] = []
 
     # ---- Pack-level checks ----
@@ -81,6 +79,10 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
             ],
         )
 
+    safe, problems = normalise_pack(pack)
+    for location, message in problems:
+        issues.append(_error("wrong_type", message, f"/{location}", location))
+
     # Check schema version (informational)
     pack_def = pack.get("pack", {})
     if isinstance(pack_def, dict):
@@ -94,11 +96,12 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
                     "pack.schema_version",
                 )
             )
-        elif schema_version != "1.0":
+        elif str(schema_version) not in {V1_SCHEMA, V2_SCHEMA}:
             issues.append(
                 _warning(
                     "unknown_schema_version",
-                    f"Schema version '{schema_version}' is not recognized. Current supported version: 1.0",
+                    f"Schema version '{schema_version}' is not recognized. "
+                    f"Supported versions: {V1_SCHEMA} and {V2_SCHEMA}.",
                     "/pack/schema_version",
                     "pack.schema_version",
                 )
@@ -116,12 +119,13 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
         )
         return ValidationResult(
             ok=False,
-            pack=cast(ValidatedPack, pack),
+            pack=cast(ValidatedPack, safe),
             issues=issues,
         )
 
     # Check duplicate metric IDs
     seen_ids = set()
+    safe_ids = iter(m.get("id") for m in safe["metrics"])
     for idx, m in enumerate(metrics):
         # Skip non-dict metrics
         if not isinstance(m, dict):
@@ -135,7 +139,7 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
             )
             continue
 
-        mid = m.get("id")
+        mid = next(safe_ids)
         if not mid:
             issues.append(
                 _error(
@@ -158,11 +162,13 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
         seen_ids.add(mid)
 
     # ---- Metric-level checks ----
-    for idx, metric in enumerate(metrics):
-        if not isinstance(metric, dict):
+    safe_metrics = iter(safe["metrics"])
+    for idx, raw in enumerate(metrics):
+        if not isinstance(raw, dict):
             continue
 
-        mid = metric.get("id", f"metrics[{idx}]")
+        metric = next(safe_metrics)
+        mid = metric.get("id") or f"metrics[{idx}]"
 
         # Required core fields
         if not metric.get("name"):
@@ -176,8 +182,7 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
             )
 
         # Accountable / responsible (not blocking at V0)
-        has_owner = metric.get("accountable") or metric.get("responsible")
-        if not has_owner:
+        if not has_owner(metric):
             issues.append(
                 _warning(
                     "missing_metric_accountable",
@@ -188,12 +193,9 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
                 )
             )
 
-        # SQL (optional at V0)
-        sql = metric.get("sql") or {}
-        has_value_sql = bool(sql.get("value"))
-        has_ratio_sql = bool(sql.get("numerator")) and bool(sql.get("denominator"))
-
-        if not (has_value_sql or has_ratio_sql):
+        # SQL (optional at V0). A non-mapping already has its own error above.
+        sql = metric.get("sql")
+        if not has_sql(metric) and (sql is None or isinstance(sql, dict)):
             issues.append(
                 _warning(
                     "metric_sql_missing",
@@ -203,30 +205,9 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
                     f"{mid}.sql",
                 )
             )
-        else:
-            # Validate SQL syntax if sqlparse is available
-            if SQLPARSE_AVAILABLE:
-                sql_fields = []
-                if has_value_sql:
-                    sql_fields.append(("value", sql.get("value")))
-                if has_ratio_sql:
-                    sql_fields.append(("numerator", sql.get("numerator")))
-                    sql_fields.append(("denominator", sql.get("denominator")))
-
-                for field_name, sql_text in sql_fields:
-                    if sql_text and not _validate_sql_syntax(sql_text):
-                        issues.append(
-                            _warning(
-                                "metric_sql_syntax_error",
-                                f"SQL syntax appears invalid in '{field_name}'. "
-                                "This is a basic check. Make sure the query runs in your database.",
-                                f"/metrics/{idx}/sql/{field_name}",
-                                f"{mid}.sql.{field_name}",
-                            )
-                        )
 
         # Tests (optional early)
-        if not metric.get("tests"):
+        if not has_tests(metric):
             issues.append(
                 _warning(
                     "metric_tests_missing",
@@ -252,7 +233,7 @@ def validate_metric_pack(pack: Dict[str, Any]) -> ValidationResult:
 
     return ValidationResult(
         ok=not has_errors,
-        pack=cast(ValidatedPack, pack),
+        pack=cast(ValidatedPack, safe),
         issues=issues,
     )
 
@@ -293,28 +274,3 @@ def _info(code: str, message: str, path: str, human: str) -> ValidationIssue:
         path=path,
         human_location=human,
     )
-
-
-def _validate_sql_syntax(sql_text: str) -> bool:
-    """Run a lightweight SQL syntax check using sqlparse when available."""
-    if not SQLPARSE_AVAILABLE or not sql_text or not sql_text.strip():
-        return True  # Assume valid if we can't validate
-
-    try:
-        # Parse the SQL
-        parsed = sqlparse.parse(sql_text)
-
-        # If parsing returns nothing, it's likely invalid
-        if not parsed:
-            return False
-
-        # Check for basic structure - should have at least one statement
-        for statement in parsed:
-            if statement.get_type() is None:
-                # Unknown statement type might indicate syntax error
-                return False
-
-        return True
-    except Exception:
-        # If parsing raises an exception, assume syntax error
-        return False

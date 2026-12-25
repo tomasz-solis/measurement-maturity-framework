@@ -22,7 +22,7 @@ The SQL unions three event sources and counts distinct consumers. Every structur
 
 ```text
 Pack score: 100.0
-  mapc: 100.0 - Well-defined and ready for production use.
+  mapc: 100.0 - Well-defined and production-ready.
 ```
 
 The metric has an owner (Corporate FP&A, Investor Metrics), SQL, three tests, a description, a grain and a unit. Nothing is missing.

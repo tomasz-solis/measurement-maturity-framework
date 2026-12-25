@@ -13,13 +13,9 @@ from mmf.mermaid import (
 class TestBuildStrategyMermaid:
     """Tests for the main diagram builder."""
 
-    def test_empty_pack_produces_valid_mermaid(self):
-        """Pack with no strategy data should still produce valid mermaid syntax."""
-        pack = {"metrics": []}
-        result = build_strategy_mermaid(pack)
-
-        assert result.startswith("flowchart TB")
-        assert "subgraph Context" in result
+    def test_pack_without_strategy_board_has_no_diagram(self):
+        """No strategy means no diagram, not an empty frame."""
+        assert build_strategy_mermaid({"metrics": []}) == ""
 
     def test_minimal_strategy_board(self):
         """Pack with basic strategy_board should render goals and success node."""

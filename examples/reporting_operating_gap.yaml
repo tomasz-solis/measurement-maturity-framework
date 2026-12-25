@@ -1,11 +1,11 @@
 # Reporting & Insights: Operating Gap Pack (SHARED-WEAKNESS sample)
 #
 # Purpose: a fourth vertical for the cross-vertical view. Its metrics are well
-# defined, role-clear, and decision-linked, and its decisions are ready -- but it
+# defined, role-clear, and decision-linked, but it
 # has NO operating rhythm (no review cadence, no decision log, never reviewed).
 #
-# Designed outcome: 2/2 decisions ready, but Operating rhythm = Weak caps the
-# overall band at "Usable with caution". It shares the Operating-rhythm weakness
+# Designed outcome: 0/2 decisions ready, because a weak rhythm makes each one
+# usable with caution. Overall band "Usable with caution". It shares the Operating-rhythm weakness
 # with search_decision_gap, so the cross-vertical "shared gaps" view surfaces
 # operating rhythm as the most common weak dimension across verticals.
 #
@@ -65,8 +65,9 @@ metrics:
     depends_on: [reporting_events]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM report_views
-        WHERE viewed_at >= DATE_TRUNC('week', CURRENT_DATE)
+        SELECT COUNT(DISTINCT v.account_id) FROM report_views v
+        JOIN active_accounts a ON a.account_id = v.account_id
+        WHERE v.viewed_at >= DATE_TRUNC('week', CURRENT_DATE)
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM active_accounts
     tests:
@@ -87,7 +88,11 @@ metrics:
     depends_on: [reporting_events]
     sql:
       numerator: |
-        SELECT COUNT(*) FROM insight_actions
+        SELECT COUNT(*) FROM insight_views v
+        WHERE EXISTS (
+          SELECT 1 FROM insight_actions a
+          WHERE a.insight_view_id = v.insight_view_id
+        )
       denominator: |
         SELECT COUNT(*) FROM insight_views
     tests:

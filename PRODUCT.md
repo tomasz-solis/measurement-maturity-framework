@@ -40,14 +40,14 @@ A raw Streamlit default: unstyled widgets, stock colours, a prototype nobody loo
 
 ## Design system constraint (cross-repo)
 
-`mmf/theme-tokens.css` is the shared source of truth and is byte-identical in all three repos (`mmf/` here, `static/` in product-decision-under-uncertainty, `ui/` in experiment-architect). Also shared: the pinned light Streamlit base with `primaryColor #4f6dff`, the periwinkle and mint radial background, the dark gradient sidebar, light panels, pill tabs and buttons, and the Avenir Next font stack.
+`mmf/theme-tokens.css` is the shared source of truth and is byte-identical in all three repos (`mmf/` here, `static/` in product-decision-under-uncertainty, `ui/` in experiment-architect). Also shared: the pinned light Streamlit base with `primaryColor #15171a`, the paper background, the one orange mark, square ink-outlined buttons, and Hanken Grotesk with Azeret Mono for numbers. `DESIGN.md` holds the rules.
 
 Rules:
 
 - Never edit the `--ds-*` tokens for this app alone. A token change is a three-repo change: edit here, then copy the file verbatim to the other two.
-- Local names (`--mmf-*`) may only alias `--ds-*` tokens, never redefine the palette.
-- Per-app variation is allowed only in the hero (`.mmf-hero`, vs `.app-hero` and `.editorial-hero`) and in app-specific components.
+- Local names (`--paper`, `--ink`) may only alias `--ds-*` tokens, never redefine the palette.
+- Per-app variation is allowed only in app-specific components, such as the comparison table and the score bands here.
 
 ## Accessibility
 
-WCAG 2.1 AA. Body text at least 4.5:1 and large text at least 3:1 against its surface (including the dark sidebar and hero), full keyboard navigation, `prefers-reduced-motion` respected, and severity (the pass, warn and fail vocabulary this app is built on) never shown by colour alone. Every verdict pairs its colour with an icon or label.
+WCAG 2.1 AA. Body text at least 4.5:1 and large text at least 3:1 against its surface, full keyboard navigation, `prefers-reduced-motion` respected, and severity (the pass, warn and fail vocabulary this app is built on) never shown by colour alone. Every verdict is a word, and its weight on the page backs the word up.

@@ -1,6 +1,6 @@
 # V2 schema: vertical measurement pack
 
-Status: draft. Schema version `"2.0"`. Related: [V2_SCORING_METHODOLOGY.md](V2_SCORING_METHODOLOGY.md), [PRD](PRD_v2_product_measurement_readiness.md).
+Status: implemented in `mmf/schema.py` and `mmf/vertical_validator.py`. Schema version `"2.0"`. Related: [V2_SCORING_METHODOLOGY.md](V2_SCORING_METHODOLOGY.md), [PRD](PRD_v2_product_measurement_readiness.md).
 
 A v2 pack describes one product vertical as a measurement graph: metrics, the decisions they feed, the OKRs they ladder to, the guardrails that protect them, the instrumentation they depend on, and the owners and rhythm that keep them alive. This doc defines the structure; the scoring rules are in the methodology doc.
 
@@ -14,7 +14,7 @@ A v2 pack describes one product vertical as a measurement graph: metrics, the de
 | `"2.0"` | v2 path, full vertical analysis. |
 | anything else, or missing | Clear warning, best-effort v1 path. |
 
-A v1 pack is valid input; it just unlocks less. Existing v1 packs and fixtures must keep passing unchanged.
+A v1 pack is valid input; it just unlocks less. Existing v1 packs must keep loading. Their scores follow the current caps.
 
 ## Levels
 
@@ -41,7 +41,7 @@ A `V1` `primary_metric` scoring `100` and a `V0` `guardrail_metric` scoring `72`
 
 ## Count neutrality (binding)
 
-The schema has no field for an expected or target number of OKRs, KPIs or metrics, and no scoring rule reads metric count. `metric_portfolio.design_intent` is free text for the author and is never scored. Problems are counted (orphaned metrics, missing roles, unlinked decisions), never metrics. See the methodology doc and PRD section 4 (P1).
+The schema has no field for an expected or target number of OKRs, KPIs or metrics, and no scoring rule reads a target count. Role clarity, ownership and linkage are shares, so the number of metrics is their denominator. `metric_portfolio.design_intent` is free text for the author and is never scored. Problems are counted (orphaned metrics, missing roles, unlinked decisions), never metrics. See the methodology doc and PRD section 4 (P1).
 
 ## Top-level sections
 
@@ -148,7 +148,7 @@ instrumentation:
     description: First-value event tracking.
 ```
 
-Referenced by `metrics[].depends_on`. `partial` or `missing` feeds instrumentation-readiness scoring and creates instrumentation debt.
+Referenced by `metrics[].depends_on`. Any status other than `complete` or `missing` reads as partial. A missing event makes a decision that depends on it (through a required metric) not ready. A partial or undeclared one makes it usable with caution.
 
 ### `operating_model` (L3)
 
@@ -175,7 +175,7 @@ measurement_debt:
     recommended_fix: Instrument query-understanding signal before gating ranking changes.
 ```
 
-Authored debt never lowers a dimension below what derived debt already implies. Honest disclosure must never score worse than silence (PRD P4).
+Authored debt is listed, and high or critical items are named in the affected decision's reasons. It never changes a status or band: honest disclosure must never score worse than silence (PRD P4).
 
 ### `internal_references` (private packs only)
 

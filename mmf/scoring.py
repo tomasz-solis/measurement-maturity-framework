@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional
 
 from .config import ScoringConfig, load_config
+from .definitions import has_owner, has_sql, has_tests
+from .normalise import normalise_pack
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +24,7 @@ class MetricScore:
     score: float
     why: str
     gaps: List[str]
+    uncapped_score: float
 
 
 @dataclass
@@ -32,6 +35,8 @@ class ScoreResult:
     avg_metric_score: float
     min_metric_score: float
     metric_scores: List[MetricScore]
+    uncapped_score: float
+    weakest_not_ready: Optional[MetricScore] = None
 
 
 def score_pack(
@@ -39,6 +44,10 @@ def score_pack(
     config: Optional[ScoringConfig] = None,
 ) -> ScoreResult:
     """Score a metric pack and return both pack-level and metric-level results.
+
+    ``score`` and ``pack_score`` carry the caps for a missing owner, SQL or
+    tests. ``uncapped_score`` is the plain sum of deductions, which the weight
+    studies in ``analysis/`` use.
 
     Parameters
     ----------
@@ -49,36 +58,44 @@ def score_pack(
         Pass an explicit config when running robustness analyses or
         calibration studies that need to vary deductions independently.
     """
-    metrics = pack.get("metrics", [])
-    logger.debug(
-        "Scoring pack with %d metric(s)",
-        len(metrics) if isinstance(metrics, list) else 0,
-    )
+    metrics = normalise_pack(pack)[0].get("metrics", [])
+    logger.debug("Scoring pack with %d metric(s)", len(metrics))
 
     if config is None:
         config = load_config()
-    metric_scores: List[MetricScore] = []
+    metric_scores = [_score_metric(metric, config) for metric in metrics]
+    scores = [m.score for m in metric_scores]
+    pack_score = _blend(scores, config)
 
-    for metric in metrics:
-        if isinstance(metric, dict):
-            metric_scores.append(_score_metric(metric, config))
-
-    avg_score = (
-        (sum(m.score for m in metric_scores) / len(metric_scores))
-        if metric_scores
-        else 0.0
-    )
-    min_score = min((m.score for m in metric_scores), default=0.0)
-    pack_score = (
-        1 - config.pack_floor_weight
-    ) * avg_score + config.pack_floor_weight * min_score
+    # A pack is decision-ready only if every active metric is.
+    ready_at = config.thresholds["decision_ready"]
+    not_ready = [
+        m
+        for m in metric_scores
+        if m.status.lower() != "deprecated" and m.score < ready_at
+    ]
+    if not_ready:
+        pack_score = min(pack_score, config.cap_for_missing(1))
 
     return ScoreResult(
         pack_score=round(pack_score, 2),
-        avg_metric_score=round(avg_score, 2),
-        min_metric_score=round(min_score, 2),
+        avg_metric_score=round(sum(scores) / len(scores), 2) if scores else 0.0,
+        min_metric_score=round(min(scores, default=0.0), 2),
         metric_scores=metric_scores,
+        uncapped_score=round(
+            _blend([m.uncapped_score for m in metric_scores], config), 2
+        ),
+        weakest_not_ready=min(not_ready, key=lambda m: m.score, default=None),
     )
+
+
+def _blend(scores: List[float], config: ScoringConfig) -> float:
+    """Average of the metric scores, pulled toward the weakest one."""
+    if not scores:
+        return 0.0
+    average = sum(scores) / len(scores)
+    weight = config.pack_floor_weight
+    return (1 - weight) * average + weight * min(scores)
 
 
 def _score_metric(metric: Dict[str, Any], config: ScoringConfig) -> MetricScore:
@@ -87,7 +104,7 @@ def _score_metric(metric: Dict[str, Any], config: ScoringConfig) -> MetricScore:
     base = float(config.base_score)
     gaps: List[str] = []
 
-    tier = metric.get("tier")
+    tier = metric.get("tier") or None
     status = metric.get("status") or "active"
 
     deductions = config.deductions
@@ -96,10 +113,13 @@ def _score_metric(metric: Dict[str, Any], config: ScoringConfig) -> MetricScore:
     if (tier or "").upper() == "V0":
         base -= deductions["v0_tier"]
         gaps.append("tier_v0")
+    elif not tier:
+        base -= deductions.get("missing_tier", 0)
+        gaps.append("missing_tier")
 
     # Ownership - no accountable team means slower debugging and weaker follow-up
-    has_owner = metric.get("accountable") or metric.get("responsible")
-    if not has_owner:
+    owned = has_owner(metric)
+    if not owned:
         base -= deductions["missing_accountable"]
         gaps.append("missing_accountable")
 
@@ -109,10 +129,8 @@ def _score_metric(metric: Dict[str, Any], config: ScoringConfig) -> MetricScore:
     # (larger deduction); v0_proxy signals the SQL is just not written yet
     # (smaller deduction). Without implementation_type, the default
     # missing_sql applies - this keeps older packs backward-compatible.
-    sql = metric.get("sql") or {}
-    has_value_sql = bool(sql.get("value"))
-    has_ratio_sql = bool(sql.get("numerator")) and bool(sql.get("denominator"))
-    if not (has_value_sql or has_ratio_sql):
+    queried = has_sql(metric)
+    if not queried:
         impl_type = (metric.get("implementation_type") or "").strip().lower()
         if impl_type in {"spreadsheet", "notebook", "dashboard", "other"}:
             base -= deductions.get(
@@ -131,7 +149,8 @@ def _score_metric(metric: Dict[str, Any], config: ScoringConfig) -> MetricScore:
             gaps.append("missing_sql")
 
     # Tests - without basic checks, silent breakage goes undetected
-    if not metric.get("tests"):
+    tested = has_tests(metric)
+    if not tested:
         base -= deductions["missing_tests"]
         gaps.append("missing_tests")
 
@@ -150,21 +169,37 @@ def _score_metric(metric: Dict[str, Any], config: ScoringConfig) -> MetricScore:
         base -= deductions.get("missing_unit", 0)
         gaps.append("missing_unit")
 
-    score = max(0.0, min(100.0, base))
-    why = _build_why(score=score, gaps=gaps)
+    if status.lower() == "deprecated":
+        gaps.append("deprecated_status")  # reported, not deducted
+
+    uncapped = max(0.0, min(100.0, base))
+    missing_core = [owned, queried, tested].count(False)
+    score = min(uncapped, config.cap_for_missing(missing_core))
+    why = _build_why(score=score, gaps=gaps, label=config.get_threshold_label(score))
+    if score < uncapped:
+        why += f" Capped at {score:.0f} from {uncapped:.0f}."
 
     return MetricScore(
-        metric_id=metric.get("id", "unknown"),
-        name=metric.get("name", "Unnamed metric"),
+        metric_id=metric.get("id") or "unknown",
+        name=metric.get("name") or "Unnamed metric",
         tier=tier,
         status=status,
         score=float(score),
         why=why,
         gaps=gaps,
+        uncapped_score=float(uncapped),
     )
 
 
-def _build_why(score: float, gaps: List[str]) -> str:
+_WHY_LEAD = {
+    "Decision-ready": "Good start, but ",
+    "Usable with caution": "Review before relying on it: ",
+    "Early/fragile": "Still a draft signal: ",
+    "Not safe for decisions": "Not safe to decide on: ",
+}
+
+
+def _build_why(score: float, gaps: List[str], label: str) -> str:
     """Build a short human-readable explanation for a metric score."""
 
     if score >= 95 and not gaps:
@@ -172,8 +207,12 @@ def _build_why(score: float, gaps: List[str]) -> str:
 
     # Safety gaps first (higher deduction), then completeness gaps
     critical_parts: List[str] = []
+    if "deprecated_status" in gaps:
+        critical_parts.append("it is deprecated")
     if "tier_v0" in gaps:
         critical_parts.append("it's a V0 proxy")
+    if "missing_tier" in gaps:
+        critical_parts.append("no tier is declared")
     if "missing_accountable" in gaps:
         critical_parts.append("no accountable team is listed")
     if "missing_sql_structural" in gaps:
@@ -202,4 +241,4 @@ def _build_why(score: float, gaps: List[str]) -> str:
         return "Minor maturity gaps."
 
     # Short, readable, not judgemental
-    return "Good start, but " + ", ".join(all_parts) + "."
+    return _WHY_LEAD[label] + ", ".join(all_parts) + "."

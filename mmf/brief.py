@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, List, Mapping, Optional
 
+from .normalise import normalise_pack
 from .vertical_scoring import STRONG, WEAK, VerticalScore, score_vertical
 
 
@@ -26,8 +27,8 @@ def _summary(name: str, score: VerticalScore) -> str:
     weak = [d.name for d in score.dimensions if d.band == WEAK]
     if score.decisions_total:
         decision_bit = (
-            f"{score.decisions_ready} of {score.decisions_total} key decisions are "
-            "backed by trusted, owned metrics"
+            f"{score.decisions_ready} of {score.decisions_total} key decisions "
+            "pass every readiness check"
         )
     else:
         decision_bit = "no recurring decisions are documented yet"
@@ -88,13 +89,14 @@ def build_brief(
     score: Optional[VerticalScore] = None,
 ) -> str:
     """Return a Markdown one-page brief for a v2 vertical pack."""
+    pack = normalise_pack(pack)[0]
     if score is None:
         score = score_vertical(pack)
 
     name = _vertical_name(pack)
     lines: List[str] = [f"# Measurement Readiness Brief: {name}", ""]
 
-    lines.append(f"Readiness: **{score.overall_band}**")
+    lines.append(f"Readiness: **{score.overall_band}** ({score.areas_assessed})")
     if score.decisions_total:
         lines.append(
             f"Decision support: {score.decisions_ready} of "

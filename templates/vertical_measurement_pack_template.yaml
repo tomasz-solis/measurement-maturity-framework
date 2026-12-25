@@ -83,6 +83,7 @@ metrics:
     grain: account
     direction: lower_is_better
     linked_decisions: [example_decision]
+    depends_on: [example_event]
     sql:
       value: |
         SELECT ...

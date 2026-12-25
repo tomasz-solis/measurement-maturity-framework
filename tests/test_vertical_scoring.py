@@ -1,10 +1,9 @@
-"""Discriminant-validity tests for Layer-2 vertical scoring.
+"""Designed-case regression tests for Layer-2 vertical scoring.
 
 These assert that the three public sample packs rank in their intended order and
-that each pack's designed weakness shows up where it should. This is the primary
-validity mechanism described in docs/V2_SCORING_METHODOLOGY.md: it tests that the
-score *discriminates* between systems that should differ and *attributes* the
-weakness correctly, deterministically, with no rater pool required.
+that each pack's designed weakness shows up where it should. The packs were
+written to produce these results, so the tests guard the rules and are not
+evidence that the score predicts anything.
 
 If a rules change breaks an assertion here, fix either the rule or the pack on
 purpose; never silently re-baseline.
@@ -41,7 +40,7 @@ def _score(name):
     return score_vertical(_load(name))
 
 
-# --- Assertion 1: strict band ordering ----------------------------------------
+# --- Assertion 1: band ordering ------------------------------------------------
 
 
 def test_overall_bands_match_design():
@@ -51,14 +50,9 @@ def test_overall_bands_match_design():
 
 
 def test_band_ordering_is_strict():
-    bands = [
-        _score(ONBOARDING).overall_band,
-        _score(COLLABORATION).overall_band,
-        _score(SEARCH).overall_band,
-    ]
+    bands = [_score(n).overall_band for n in (ONBOARDING, COLLABORATION, SEARCH)]
     ranks = [BAND_ORDER.index(b) for b in bands]
-    assert ranks == sorted(ranks)
-    assert len(set(ranks)) == 3  # genuinely separated, not tied
+    assert ranks == sorted(set(ranks))
 
 
 def test_decision_ready_counts():
@@ -70,7 +64,7 @@ def test_decision_ready_counts():
         _score(COLLABORATION).decisions_ready,
         _score(COLLABORATION).decisions_total,
     ) == (2, 2)
-    assert (_score(SEARCH).decisions_ready, _score(SEARCH).decisions_total) == (1, 2)
+    assert (_score(SEARCH).decisions_ready, _score(SEARCH).decisions_total) == (0, 2)
 
 
 # --- Assertion 2: designed weakness is attributed correctly -------------------
@@ -83,6 +77,9 @@ def test_onboarding_has_no_weak_dimension():
 def test_collaboration_weakness_is_role_clarity():
     s = _score(COLLABORATION)
     assert s.dimension("Portfolio role clarity").band == WEAK
+    assert [d.name for d in s.dimensions if d.band == WEAK] == [
+        "Portfolio role clarity"
+    ]
 
 
 def test_search_weakness_is_decision_coverage():

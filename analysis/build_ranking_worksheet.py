@@ -20,6 +20,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from mmf.definitions import has_owner, has_sql, has_tests  # noqa: E402
 from mmf.scoring import score_pack  # noqa: E402
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "synthetic_packs"
@@ -29,14 +30,11 @@ OUTPUT_DIR.mkdir(exist_ok=True, parents=True)
 
 def _describe_metric(metric: dict) -> dict:
     """Return a structural description of a single metric - no MMF score."""
-    sql = metric.get("sql") or {}
-    has_value_sql = bool(sql.get("value"))
-    has_ratio_sql = bool(sql.get("numerator")) and bool(sql.get("denominator"))
     return {
         "tier": (metric.get("tier") or "?").upper(),
-        "has_owner": bool(metric.get("accountable") or metric.get("responsible")),
-        "has_sql": has_value_sql or has_ratio_sql,
-        "has_tests": bool(metric.get("tests")),
+        "has_owner": has_owner(metric),
+        "has_sql": has_sql(metric),
+        "has_tests": has_tests(metric),
         "has_description": bool(metric.get("description")),
         "has_grain": bool(metric.get("grain")),
         "has_unit": bool(metric.get("unit")),
@@ -112,7 +110,7 @@ def mmf_reference_scores() -> pd.DataFrame:
             pack = yaml.safe_load(f)
         rows.append({
             "pack_id": path.stem,
-            "mmf_score": score_pack(pack).pack_score,
+            "mmf_score": score_pack(pack).uncapped_score,
         })
     return pd.DataFrame(rows)
 

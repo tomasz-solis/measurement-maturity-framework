@@ -11,8 +11,7 @@ Plus the cross-vertical comparison matrix and shared-gaps summary as CSV.
 
 All outputs are pure strings and deterministic (fixed column order, ``\\n``
 line terminator, stable JSON key order), so the same input always yields the
-same bytes. ``write_text`` writes UTF-8 with ``\\n`` newlines so exports are
-portable across platforms (NFR3) and never hit Windows' cp1252 limits.
+same bytes.
 """
 
 from __future__ import annotations
@@ -25,6 +24,8 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from .brief import build_brief
 from .cross_vertical import CrossVerticalView
+from .definitions import owner_of
+from .normalise import normalise_pack
 from .scoring import ScoreResult
 from .validator import ValidationResult
 from .vertical_scoring import VerticalScore
@@ -55,9 +56,8 @@ def metric_readiness_to_csv(
     """Metric-level readiness table. Role/owner/links filled in when ``pack`` is given."""
     meta: Dict[str, Mapping[str, Any]] = {}
     if pack:
-        for m in pack.get("metrics") or []:
-            if isinstance(m, dict):
-                meta[m.get("id", "")] = m
+        for m in normalise_pack(pack)[0].get("metrics") or []:
+            meta[m.get("id", "")] = m
 
     header = [
         "id",
@@ -74,7 +74,7 @@ def metric_readiness_to_csv(
     rows: List[List[str]] = []
     for ms in score.metric_scores:
         m = meta.get(ms.metric_id, {})
-        owner = m.get("accountable") or m.get("responsible") or ""
+        owner = owner_of(m)
         rows.append(
             [
                 ms.metric_id,
@@ -82,7 +82,7 @@ def metric_readiness_to_csv(
                 str(m.get("role") or ""),
                 ms.tier or "",
                 ms.status,
-                str(owner),
+                owner,
                 ";".join(m.get("linked_okrs") or []),
                 ";".join(m.get("linked_decisions") or []),
                 f"{ms.score:.0f}",
@@ -99,7 +99,8 @@ def vertical_score_to_csv(score: VerticalScore) -> str:
         decision_detail = f"{score.decisions_ready} of {score.decisions_total} decisions decision-ready"
     else:
         decision_detail = "no decisions defined"
-    rows: List[List[str]] = [["(overall)", score.overall_band, decision_detail]]
+    overall = f"{decision_detail}; {score.areas_assessed}"
+    rows: List[List[str]] = [["(overall)", score.overall_band, overall]]
     rows += [[d.name, d.band, d.driver] for d in score.dimensions]
     return _csv(header, rows)
 
@@ -107,6 +108,7 @@ def vertical_score_to_csv(score: VerticalScore) -> str:
 def cross_vertical_matrix_to_csv(view: CrossVerticalView) -> str:
     """The cross-vertical band matrix: one row per vertical, one column per dimension."""
     header = ["vertical", "overall_band", "decisions_ready", "decisions_total"]
+    header.append("areas_assessed")
     header += list(view.dimension_names)
     rows: List[List[str]] = []
     for summary in view.summaries:
@@ -115,6 +117,7 @@ def cross_vertical_matrix_to_csv(view: CrossVerticalView) -> str:
             summary.overall_band,
             str(summary.decisions_ready),
             str(summary.decisions_total),
+            summary.areas_assessed,
         ]
         row += [summary.dimensions.get(dim, "") for dim in view.dimension_names]
         rows.append(row)
@@ -152,9 +155,3 @@ def export_all(
         "vertical_score.csv": vertical_score_to_csv(vertical_score),
         "brief.md": brief_to_markdown(pack, vertical_score),
     }
-
-
-def write_text(path: str, text: str) -> None:
-    """Write text as UTF-8 with ``\\n`` newlines (portable, deterministic)."""
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)

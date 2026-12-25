@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
+from .normalise import normalise_pack
 from .vertical_scoring import PARTIAL, WEAK, score_vertical
 
 
@@ -27,6 +28,7 @@ class VerticalSummary:
     overall_band: str
     decisions_ready: int
     decisions_total: int
+    areas_assessed: str
     dimensions: Dict[str, str] = field(default_factory=dict)
 
 
@@ -47,7 +49,6 @@ class CrossVerticalView:
     summaries: List[VerticalSummary]
     dimension_names: List[str]
     shared_gaps: List[SharedGap]
-    shared_debt_types: List[Tuple[str, int]]
 
 
 def _name_and_id(pack: Mapping[str, Any], fallback: str) -> Tuple[str, str]:
@@ -65,10 +66,11 @@ def compare_verticals(
 ) -> CrossVerticalView:
     """Compare several (label, pack) pairs into a pattern view.
 
-    Verticals keep their input order; gaps and debt types are sorted by
-    prevalence with a stable tie-break, so the output is deterministic.
+    Verticals keep their input order; gaps are sorted by prevalence with a
+    stable tie-break, so the output is deterministic.
     """
-    scored = [(label, pack, score_vertical(pack)) for label, pack in named_packs]
+    safe = [(label, normalise_pack(pack)[0]) for label, pack in named_packs]
+    scored = [(label, pack, score_vertical(pack)) for label, pack in safe]
 
     summaries: List[VerticalSummary] = []
     for label, pack, result in scored:
@@ -80,6 +82,7 @@ def compare_verticals(
                 overall_band=result.overall_band,
                 decisions_ready=result.decisions_ready,
                 decisions_total=result.decisions_total,
+                areas_assessed=result.areas_assessed,
                 dimensions={d.name: d.band for d in result.dimensions},
             )
         )
@@ -94,15 +97,8 @@ def compare_verticals(
             shared_gaps.append(SharedGap(dim, len(weak_in), partial, weak_in))
     shared_gaps.sort(key=lambda g: (-g.weak, -g.partial, g.dimension))
 
-    debt_counts: Dict[str, int] = {}
-    for _label, _pack, result in scored:
-        for debt_type in {item.type for item in result.debt}:
-            debt_counts[debt_type] = debt_counts.get(debt_type, 0) + 1
-    shared_debt_types = sorted(debt_counts.items(), key=lambda kv: (-kv[1], kv[0]))
-
     return CrossVerticalView(
         summaries=summaries,
         dimension_names=dimension_names,
         shared_gaps=shared_gaps,
-        shared_debt_types=shared_debt_types,
     )

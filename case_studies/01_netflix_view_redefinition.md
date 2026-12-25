@@ -1,6 +1,6 @@
 # Case study 1: Netflix redefines "view", reported viewership jumps 35%
 
-Result: a miss with default tagging, a hit if the metric is tagged V0 in advance. V0 isn't only for new metrics. It is also for metrics whose definition isn't stable yet.
+Result: a miss. The structure of the pack gives no sign of the redefinition. An analyst who already doubts the definition can declare that with a V0 tag, which records the doubt but does not detect anything.
 
 ## What happened
 
@@ -20,7 +20,7 @@ Reconstructed spec: [`01_netflix_actual.yaml`](01_netflix_actual.yaml). Run it w
 
 ```text
 Pack score: 100.0
-  title_views: 100.0 - Well-defined and ready for production use.
+  title_views: 100.0 - Well-defined and production-ready.
 ```
 
 The metric has SQL, an owner, tests, a description, a unit and a grain. Every structural check passes, so the framework gives a green light.
@@ -35,7 +35,7 @@ Pack score: 90.0
     gaps: ['tier_v0']
 ```
 
-A 10-point deduction. The metric is flagged as a V0 proxy, and the suggestions (not shown) would recommend a V1 pass once the definition settles. Anyone downstream, an earnings preparer or a dashboard builder, would see the V0 tag and know to check the definition still matches what they assumed.
+A 10-point deduction, and the metric is still Decision-ready. The V0 tag is visible to anyone downstream, and the suggestions (not shown) would recommend a V1 pass once the definition settles. The score only repeats what the analyst typed.
 
 ## What this case teaches
 
@@ -48,7 +48,7 @@ On that reading, these should probably be V0:
 - Metrics that leadership or marketing have pushed to redefine before.
 - Metrics whose event schema is still changing.
 
-A Netflix analyst who tagged `title_views` as V0 in 2018 would have been using the framework exactly as designed: putting a known stability risk into the score so downstream users see it without knowing the metric's history.
+Whether anyone at Netflix had that doubt in 2018 is not something public sources show.
 
 ## What it still can't catch
 

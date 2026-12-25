@@ -26,6 +26,9 @@ def _default_deductions() -> Dict[str, float]:
         "missing_description": 3,
         "missing_grain": 2,
         "missing_unit": 2,
+        # Same size as v0_tier, so leaving the tier out never beats declaring V0.
+        # Kept last: the sensitivity study draws weights in this order.
+        "missing_tier": 10,
     }
 
 
@@ -115,16 +118,16 @@ class ScoringConfig:
         else:
             return "Not safe for decisions"
 
-    def get_threshold_description(self, score: float) -> str:
-        """Get detailed description for a given score range."""
-        if score >= self.thresholds["decision_ready"]:
-            return "Clear definition, ownership, and basic guardrails are in place."
-        elif score >= self.thresholds["usable_with_caution"]:
-            return "Mostly stable but still missing structure (tests, dependencies, or clarity around change)."
-        elif score >= self.thresholds["early_fragile"]:
-            return "Useful for exploration, risky for commitments or targets."
-        else:
-            return "Definition gaps dominate. Not safe to base decisions on this metric today."
+    def cap_for_missing(self, missing: int) -> float:
+        """Highest score allowed with this many of owner, SQL and tests missing.
+
+        Each missing item moves the ceiling one band down: just under
+        decision-ready, then just under usable, then just under fragile.
+        """
+        if missing <= 0:
+            return float(self.base_score)
+        band = ("decision_ready", "usable_with_caution", "early_fragile")
+        return max(0.0, float(self.thresholds[band[min(missing, 3) - 1]]) - 1)
 
 
 # Default configuration instance used as a template for fresh config objects.

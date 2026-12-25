@@ -3,10 +3,10 @@
 # Purpose: a portfolio with useful, well-defined metrics that needs clearer role
 # separation and decision linkage. The metrics are good; the system is mis-organized.
 #
-# Designed outcome: 2/2 decisions are decision-ready, BUT "Portfolio role clarity"
-# is rated Weak (one metric has no role; two metrics are orphaned), which caps the
-# overall band at "Usable with caution". Metric definition quality stays Strong.
-# Signature debt: decision_linkage (orphaned metrics). See methodology discriminant test.
+# Designed outcome: 2/2 decisions are decision-ready and "Portfolio role clarity"
+# is Weak (two metrics have no role and no link), which caps the overall band at
+# "Usable with caution". Metric definition quality stays Strong.
+# Signature debt: decision_linkage (orphaned metrics). See methodology designed-case test.
 #
 # Org-agnostic; shape deliberately differs from the other samples.
 
@@ -58,6 +58,7 @@ metrics:
     direction: higher_is_better
     linked_okrs: [collab_okr_1]
     linked_decisions: [expand_collaboration_features, tune_notifications]
+    depends_on: [collab_event_stream]
     sql:
       value: |
         SELECT COUNT(DISTINCT account_id) FROM collab_events
@@ -76,6 +77,7 @@ metrics:
     grain: account_week
     direction: higher_is_better
     linked_decisions: [expand_collaboration_features]
+    depends_on: [collab_event_stream]
     sql:
       value: |
         SELECT COUNT(*) FROM documents
@@ -101,10 +103,9 @@ metrics:
     tests:
       - { type: not_null }
 
-  # Well-defined diagnostic, but orphaned: linked to no decision and no OKR.
+  # Same gap again. Setting its role to diagnostic_metric would clear it.
   - id: mentions_per_user
     name: Mentions per Active User
-    role: diagnostic_metric
     tier: V1
     status: active
     accountable: Collaboration Product Team
@@ -116,6 +117,10 @@ metrics:
       numerator: |
         SELECT COUNT(*) FROM mentions
         WHERE created_at >= DATE_TRUNC('week', CURRENT_DATE)
+          AND account_id IN (
+            SELECT account_id FROM collab_events
+            WHERE occurred_at >= DATE_TRUNC('week', CURRENT_DATE)
+          )
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM collab_events
         WHERE occurred_at >= DATE_TRUNC('week', CURRENT_DATE)
@@ -133,10 +138,13 @@ metrics:
     grain: account_week
     direction: lower_is_better
     linked_decisions: [tune_notifications]
+    depends_on: [collab_event_stream]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM notification_settings
-        WHERE collaboration_notifications = false
+        SELECT COUNT(DISTINCT n.account_id) FROM notification_settings n
+        JOIN collab_events c ON c.account_id = n.account_id
+        WHERE n.collaboration_notifications = false
+          AND c.occurred_at >= DATE_TRUNC('week', CURRENT_DATE)
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM collab_events
         WHERE occurred_at >= DATE_TRUNC('week', CURRENT_DATE)
@@ -167,7 +175,7 @@ decisions:
       - { condition: Opt-outs rise, action: Revert defaults }
 
 instrumentation:
-  - { id: collab_event_stream, status: complete, description: Collaborative action events. }
+  - { id: collab_event_stream, status: complete, description: Collaborative action, sharing and notification-setting events. }
 
 operating_model:
   review_cadence: weekly
@@ -175,7 +183,7 @@ operating_model:
   decision_log_exists: true
   last_reviewed: "2026-05-28"
 
-# Debt is derived (two orphaned metrics + one missing role). Nothing authored here.
+# Debt is derived (two orphaned metrics). Nothing authored here.
 measurement_debt: []
 
 internal_references:

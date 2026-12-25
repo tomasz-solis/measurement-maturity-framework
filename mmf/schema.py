@@ -28,8 +28,3 @@ def detect_schema_version(pack: Mapping[str, Any]) -> str:
 def is_v2_pack(pack: Mapping[str, Any]) -> bool:
     """True when the pack opts into the v2 vertical schema."""
     return detect_schema_version(pack) == V2_SCHEMA
-
-
-def is_known_schema(pack: Mapping[str, Any]) -> bool:
-    """True when the declared schema version is one this build understands."""
-    return detect_schema_version(pack) in {V1_SCHEMA, V2_SCHEMA}

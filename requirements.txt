@@ -2,4 +2,3 @@
 # To upgrade: test with the new version, then update the pin here.
 streamlit==1.44.0
 PyYAML==6.0.2
-sqlparse==0.5.3

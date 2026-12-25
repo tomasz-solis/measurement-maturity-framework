@@ -1,6 +1,6 @@
 # Example packs
 
-The sample packs bundled with the app. All are v2 vertical measurement packs (`schema_version: "2.0"`), fictional and company-agnostic. Every metric is source-controlled, tested, owned and has a clear role, so each pack scores in the strong band on metric quality.
+The sample packs bundled with the app. All are v2 vertical measurement packs (`schema_version: "2.0"`), fictional and company-agnostic. Every metric has SQL, tests and an owner, so each pack scores in the strong band on metric quality.
 
 To recreate the app's look and interaction pattern in another project, see [`streamlit_design_handoff.md`](streamlit_design_handoff.md).
 
@@ -19,9 +19,9 @@ These have well-defined metrics too. The weakness is in the system around them, 
 
 | Pack | Area | Weak dimension | Overall band |
 |---|---|---|---|
-| `collaboration_portfolio_design.yaml` | Team Collaboration | Portfolio role clarity: one metric has no role and two are orphaned (linked to no decision or OKR) | Usable with caution |
 | `search_decision_gap.yaml` | Search & Discovery | Decision coverage: a decision points to an undefined metric and the decision model is thin | Fragile |
-| `reporting_operating_gap.yaml` | Reporting & Insights | Operating rhythm: solid metrics, no review cadence. Used with `search` to make the cross-vertical shared-gaps view meaningful | |
+| `collaboration_portfolio_design.yaml` | Team Collaboration | Portfolio role clarity: two metrics have no role and link to no decision or OKR | Usable with caution |
+| `reporting_operating_gap.yaml` | Reporting & Insights | Operating rhythm: solid metrics, no review cadence, so neither decision is ready. Used with `search` to make the cross-vertical shared-gaps view meaningful | Usable with caution |
 
 ## How to use them
 

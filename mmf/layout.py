@@ -9,12 +9,21 @@ from __future__ import annotations
 
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import streamlit as st
 
+from .headline import Verdict
+
 _THEME_CSS_PATH = Path(__file__).parent / "theme.css"
 _THEME_TOKENS_PATH = Path(__file__).parent / "theme-tokens.css"
+
+# Headlines with more characters than this use the smaller size.
+_LONG_HEADLINE = 22
+# On a phone, a table cell with more characters than this takes the full width.
+_WIDE_CELL = 18
+# A figure that is a word, not a measured number, is set in the sans.
+_WORDS = ' class="lab-figures__words"'
 
 
 def inject_theme_css() -> None:
@@ -31,76 +40,61 @@ def inject_theme_css() -> None:
     st.markdown(f"<style>\n{tokens}\n{css}\n</style>", unsafe_allow_html=True)
 
 
-def render_hero(title: str, subtitle: str, pills: List[str]) -> None:
-    """Render the main page hero section with an optional row of pill badges."""
-    pill_markup = []
-    for index, pill in enumerate(pills):
-        accent_class = " mmf-pill--accent" if index == 0 else ""
-        pill_markup.append(
-            f'<span class="mmf-pill{accent_class}">{escape(str(pill))}</span>'
+def render_masthead(settings: List[str]) -> None:
+    """Render the one mono line that names the app and what is under review."""
+    items = "".join(f"<span>{escape(item)}</span>" for item in settings)
+    st.markdown(
+        '<div class="lab-masthead">'
+        "<p><strong>Product Decision Lab</strong><span>Measurement Maturity</span></p>"
+        f"<p>{items}</p>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def call_html(verdict: Verdict) -> str:
+    """Return the verdict as the headline, with its reason and the figures behind it."""
+    size = " lab-call__headline--long" if len(verdict.headline) > _LONG_HEADLINE else ""
+    statement = escape(verdict.statement)
+    if verdict.mark:
+        mark = escape(verdict.mark)
+        statement = statement.replace(
+            mark, f'<span class="lab-mark lab-mark--words">{mark}</span>', 1
         )
-
-    st.markdown(
-        f"""
-        <section class="mmf-hero">
-          <div class="mmf-kicker">Measurement Maturity Framework</div>
-          <h1>{escape(title)}</h1>
-          <p>{escape(subtitle)}</p>
-          <div class="mmf-pill-row">{''.join(pill_markup)}</div>
-        </section>
-        """,
-        unsafe_allow_html=True,
+    figures = "".join(
+        f"<div><dt>{escape(f.label)}<span>{escape(f.meta)}</span></dt>"
+        f"<dd{'' if _has_digit(f.value) else _WORDS}>{escape(f.value)}</dd></div>"
+        for f in verdict.figures
     )
-
-
-def render_section_header(label: str, title: str, description: str) -> None:
-    """Render a section header with an editorial signal label."""
-    st.markdown(
-        f"""
-        <div class="mmf-section-head">
-          <div class="label">{escape(label)}</div>
-          <h2>{escape(title)}</h2>
-          <p>{escape(description)}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def stat_card_html(
-    eyebrow: str,
-    value: str,
-    body: str,
-    *,
-    tone: str = "accent",
-    dark: bool = False,
-) -> str:
-    """Return the HTML string for a single summary stat card.
-
-    Cards are assembled into a row with ``render_stat_card_row``.
-    """
-    classes = ["mmf-grid-card", f"mmf-tone-{tone}"]
-    if dark:
-        classes.append("mmf-grid-card--dark")
-
     return (
-        f'<div class="{" ".join(classes)}">'
-        f'<div class="eyebrow">{escape(eyebrow)}</div>'
-        f'<div class="value">{escape(value)}</div>'
-        f'<div class="body">{escape(body)}</div>'
+        '<div class="lab-call">'
+        f'<h1 class="lab-call__headline{size}">{escape(verdict.headline)}</h1>'
+        '<div class="lab-call__body">'
+        f'<div class="lab-call__reason"><p class="lab-call__statement">{statement}</p>'
         "</div>"
+        + (f'<dl class="lab-figures">{figures}</dl>' if figures else "")
+        + "</div></div>"
     )
 
 
-def render_stat_card_row(cards: List[str], columns: Optional[int] = None) -> None:
-    """Render a horizontal row of stat card HTML strings."""
-    card_columns = columns or len(cards) or 1
+def render_call(verdict: Verdict) -> None:
+    """Render the masthead and the verdict that opens every view."""
+    render_masthead(verdict.settings)
+    st.markdown(call_html(verdict), unsafe_allow_html=True)
+
+
+def _has_digit(text: str) -> bool:
+    """Return whether the text holds a number, which decides sans or mono."""
+    return any(character.isdigit() for character in text)
+
+
+def render_section_header(title: str, description: str) -> None:
+    """Open a major section with an ink rule, its name and what it is for."""
     st.markdown(
-        (
-            f'<div class="mmf-card-row mmf-cols-{card_columns}">'
-            f'{"".join(cards)}'
-            "</div>"
-        ),
+        '<div class="lab-section">'
+        f"<h2>{escape(title)}</h2>"
+        f'<p class="section-copy">{escape(description)}</p>'
+        "</div>",
         unsafe_allow_html=True,
     )
 
@@ -119,22 +113,22 @@ def threshold_band_html(
         (
             "Decision-ready",
             f"{int(t_ready)}-100",
-            "Clear definition, ownership, and basic guardrails are in place.",
+            "Owner, SQL and tests are present.",
         ),
         (
             "Usable with caution",
             f"{int(t_caution)}-{int(t_ready - 1)}",
-            "Useful, but still carrying enough structural risk to review closely.",
+            "One of owner, SQL or tests is missing, or several smaller gaps add up.",
         ),
         (
             "Early/fragile",
             f"{int(t_early)}-{int(t_caution - 1)}",
-            "Useful for exploration, but still too fragile for strong commitments.",
+            "Two of owner, SQL and tests are missing.",
         ),
         (
             "Not safe for decisions",
             f"0-{int(t_early - 1)}",
-            "Definition gaps dominate. Fix the basics before relying on it.",
+            "Owner, SQL and tests are all missing.",
         ),
     ]
 
@@ -144,8 +138,9 @@ def threshold_band_html(
         parts.append(
             f'<div class="mmf-threshold{active_class}">'
             f"<strong>{escape(label)}</strong>"
-            f"<span>{escape(range_label)} · {escape(description)}</span>"
-            "</div>"
+            f"<span>{escape(range_label)}</span>{escape(description)}"
+            + ("<em>This pack is here.</em>" if active_class else "")
+            + "</div>"
         )
     parts.append("</div>")
     return "".join(parts)
@@ -159,11 +154,12 @@ def heatmap_table_html(
 
     ``column_headers`` are the column labels (e.g. vertical names). Each row is
     ``(row_label, cells)`` where each cell is ``(text, tone)`` and ``tone`` is one
-    of ``good`` | ``watch`` | ``risk`` | ``none`` (green / amber / red / grey).
+    of ``good`` | ``watch`` | ``alarm`` | ``risk`` | ``none``, drawn as plain text,
+    an outline, a thick outline, a solid ink block and grey text.
     Verticals are columns and dimensions are rows, so the table reads top to
     bottom and stays narrow.
     """
-    valid_tones = {"good", "watch", "risk", "none"}
+    valid_tones = {"good", "watch", "alarm", "risk", "none"}
     head = "".join(f"<th>{escape(str(h))}</th>" for h in column_headers)
     thead = f'<thead><tr><th class="mmf-hm-corner"></th>{head}</tr></thead>'
 
@@ -172,11 +168,15 @@ def heatmap_table_html(
         tds = []
         for text, tone in cells:
             cls = tone if tone in valid_tones else "none"
-            tds.append(f'<td class="mmf-hm-{cls}">{escape(str(text))}</td>')
+            tds.append(
+                f'<td class="mmf-hm-{cls}"><span class="mmf-tag mmf-tag-{cls}">'
+                f"{escape(str(text))}</span></td>"
+            )
         body_rows.append(f"<tr><th>{escape(str(label))}</th>{''.join(tds)}</tr>")
     tbody = f"<tbody>{''.join(body_rows)}</tbody>"
 
     return (
+        f'<p class="mmf-heatmap-hint">Scroll sideways for all {len(column_headers)}.</p>'
         '<div class="mmf-heatmap-wrap">'
         f'<table class="mmf-heatmap">{thead}{tbody}</table>'
         "</div>"
@@ -184,15 +184,14 @@ def heatmap_table_html(
 
 
 def data_table_html(rows: List[Dict[str, Any]]) -> str:
-    """Return a light, card-styled HTML table matching the app design.
+    """Return a ruled HTML table matching the app design.
 
     ``rows`` is a list of dicts; the first row's keys become the column headers
     (in order). A cell value may be a plain value, or a ``(text, tone)`` tuple to
-    render a coloured status chip, where ``tone`` is one of
+    render a status tag, where ``tone`` is one of
     ``good`` | ``watch`` | ``alarm`` | ``risk`` | ``accent`` | ``none``.
 
-    Using one builder for every table keeps all tables visually consistent and
-    high-contrast (dark text on a light surface), unlike the default grid.
+    Each cell carries its column name, which a phone shows above the value.
     """
     if not rows:
         return (
@@ -210,15 +209,22 @@ def data_table_html(rows: List[Dict[str, Any]]) -> str:
         cells = []
         for header in headers:
             value = row.get(header, "")
+            label = f'data-label="{escape(str(header))}"'
             if isinstance(value, tuple) and len(value) == 2:
                 text, tone = value
                 cls = tone if tone in valid_tones else "none"
                 cells.append(
-                    f'<td><span class="mmf-tag mmf-tag-{cls}">'
+                    f'<td {label}><span class="mmf-tag mmf-tag-{cls}">'
                     f"{escape(str(text))}</span></td>"
                 )
             else:
-                cells.append(f"<td>{escape(str(value))}</td>")
+                text = str(value)
+                kind = ""
+                if isinstance(value, (int, float)):
+                    kind = ' class="mmf-num"'
+                elif len(text) > _WIDE_CELL:
+                    kind = ' class="mmf-wide"'
+                cells.append(f"<td {label}{kind}>{escape(text)}</td>")
         body_rows.append(f"<tr>{''.join(cells)}</tr>")
     tbody = f"<tbody>{''.join(body_rows)}</tbody>"
 
@@ -226,35 +232,6 @@ def data_table_html(rows: List[Dict[str, Any]]) -> str:
         '<div class="mmf-table-wrap">'
         f'<table class="mmf-table">{thead}{tbody}</table>'
         "</div>"
-    )
-
-
-def render_empty_state_cards() -> None:
-    """Render the three explainer cards shown before any pack is uploaded."""
-    st.markdown(
-        """
-        <div class="mmf-empty-grid">
-          <div class="mmf-empty-card">
-            <div class="index">Signal 01</div>
-            <h3>Check the structure first</h3>
-            <p>Review ownership, definitions, SQL shape, and tests before the pack
-               turns into a dashboard dependency.</p>
-          </div>
-          <div class="mmf-empty-card">
-            <div class="index">Signal 02</div>
-            <h3>Score decision risk, not performance</h3>
-            <p>The framework measures how safe a metric is to use, not whether the
-               business is doing well.</p>
-          </div>
-          <div class="mmf-empty-card">
-            <div class="index">Signal 03</div>
-            <h3>See the strategy path</h3>
-            <p>Map how local metrics roll up into levers and business goals so
-               weak links stay visible.</p>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
     )
 
 

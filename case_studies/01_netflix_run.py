@@ -4,8 +4,8 @@ Runs MMF against two reconstructed versions of the same metric:
   a) What Netflix likely had (V1, stable SQL, all checks present)
   b) What a paranoid analyst expecting redefinition would write (V0)
 
-The gap between the two scores is the framework's signal value for
-this kind of failure mode.
+The gap between the two scores is only the V0 tag the analyst adds.
+Neither version detects the redefinition.
 """
 
 from __future__ import annotations

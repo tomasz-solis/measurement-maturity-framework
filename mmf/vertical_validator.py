@@ -7,7 +7,7 @@ leak signal. Issues use the same ``ValidationIssue`` shape as v1, so the app can
 render them with no changes.
 
 Validation is non-blocking, exactly as in v1: errors mean "not clean", but
-scoring still runs. Broken cross-references are warnings (the gap is also
+scoring still runs. The returned pack is the normalised copy. Broken cross-references are warnings (the gap is also
 surfaced as debt and drives decision readiness), not hard errors, so a pack
 that documents a real gap stays structurally valid.
 """
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, cast
 
+from .measurement_debt import event_states
 from .validator import (
     ValidatedPack,
     ValidationIssue,
@@ -90,19 +91,16 @@ def validate_vertical_pack(pack: Dict[str, Any]) -> ValidationResult:
     if not isinstance(pack, dict):
         return base  # already an ERROR result from the base validator
 
-    metrics = pack.get("metrics")
-    metrics_list = metrics if isinstance(metrics, list) else []
+    pack = cast(Dict[str, Any], base.pack)  # normalised: wrong types are gone
+    metrics_list = pack.get("metrics") or []
     metric_ids = _ids(metrics_list)
-    decisions = [d for d in (pack.get("decisions") or []) if isinstance(d, dict)]
+    decisions = pack.get("decisions") or []
     decision_ids = _ids(decisions)
-    okrs = [o for o in (pack.get("okrs") or []) if isinstance(o, dict)]
+    okrs = pack.get("okrs") or []
     okr_ids = _ids(okrs)
-    instrumentation = [
-        i for i in (pack.get("instrumentation") or []) if isinstance(i, dict)
-    ]
+    instrumentation = pack.get("instrumentation") or []
     instrumentation_ids = _ids(instrumentation)
-    _strategy = pack.get("strategy")
-    strategy: Dict[str, Any] = _strategy if isinstance(_strategy, dict) else {}
+    strategy: Dict[str, Any] = pack.get("strategy") or {}
     company_goal_ids = _ids(strategy.get("company_goals") or [])
 
     # ---- Vertical block ----
@@ -187,9 +185,41 @@ def validate_vertical_pack(pack: Dict[str, Any]) -> ValidationResult:
                 issues,
             )
 
+    # ---- Events that are missing and unused ----
+    used_events = {e for m in metrics_list for e in (m.get("depends_on") or [])}
+    for eid, state in event_states(pack).items():
+        if state == "missing" and eid not in used_events:
+            issues.append(
+                _warning(
+                    "unused_missing_event",
+                    f"Instrumentation '{eid}' is missing and no metric depends on it, "
+                    "so it blocks no decision. Add it to the metric's depends_on.",
+                    f"/instrumentation/{eid}",
+                    f"{eid}",
+                )
+            )
+
     # ---- Decision cross-refs ----
-    for d in decisions:
-        did = d.get("id", "decision")
+    for idx, d in enumerate(decisions):
+        did = d.get("id") or f"decisions[{idx}]"
+        if not d.get("id"):
+            issues.append(
+                _error(
+                    "missing_decision_id",
+                    "Decision is missing required field 'id'.",
+                    f"/decisions/{idx}/id",
+                    f"decisions[{idx}].id",
+                )
+            )
+        if not d.get("required_metrics"):
+            issues.append(
+                _warning(
+                    "no_required_metric",
+                    "No required metric is named, so the decision is not ready.",
+                    f"/decisions/{idx}/required_metrics",
+                    f"{did}.required_metrics",
+                )
+            )
         _check_refs(
             d.get("required_metrics"),
             metric_ids,

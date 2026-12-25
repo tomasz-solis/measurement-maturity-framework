@@ -1,699 +1,734 @@
-        :root {
-          /* Local names map onto the shared design tokens (mmf/theme-tokens.css). */
-          --mmf-bg: var(--ds-bg);
-          --mmf-surface: var(--ds-card-bg);
-          --mmf-surface-strong: #0d1015;
-          --mmf-ink: var(--ds-ink);
-          --mmf-muted: var(--ds-muted);
-          --mmf-line: var(--ds-card-border);
-          --mmf-blue: var(--ds-blue);
-          --mmf-mint: var(--ds-mint);
-          --mmf-amber: var(--ds-amber);
-          --mmf-orange: #e07b1a;
-          --mmf-red: var(--ds-red);
-        }
-
-        [data-testid="stAppViewContainer"] {
-          background:
-            radial-gradient(circle at 0% 0%, rgba(79, 109, 255, 0.14), transparent 28%),
-            radial-gradient(circle at 100% 12%, rgba(30, 207, 155, 0.10), transparent 24%),
-            linear-gradient(180deg, #f7f8fb 0%, var(--mmf-bg) 100%);
-          color: var(--mmf-ink);
-          font-family: var(--ds-font-sans);
-        }
-
-        [data-testid="stHeader"] {
-          background: transparent;
-        }
-
-        [data-testid="stToolbar"] {
-          right: 1rem;
-        }
-
-        [data-testid="stMainBlockContainer"] {
-          max-width: 1260px;
-          padding-top: 2rem;
-          padding-bottom: 4rem;
-        }
-
-        [data-testid="stSidebar"] {
-          background:
-            radial-gradient(circle at top left, rgba(79, 109, 255, 0.22), transparent 30%),
-            linear-gradient(180deg, var(--ds-sidebar-top) 0%, var(--ds-sidebar-bottom) 100%);
-          border-right: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        [data-testid="stSidebar"] h1,
-        [data-testid="stSidebar"] h2,
-        [data-testid="stSidebar"] h3,
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] li,
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] strong {
-          color: rgba(248, 250, 255, 0.96);
-        }
-
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-        [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] .stCaption {
-          color: rgba(233, 236, 244, 0.74) !important;
-        }
-
-        [data-testid="stSidebar"] .mmf-sidebar-tip {
-          color: rgba(245, 248, 255, 0.9) !important;
-          font-size: 0.95rem;
-          line-height: 1.55;
-          margin: 0.35rem 0 0;
-        }
-
-        [data-testid="stSidebar"] .mmf-sidebar-note {
-          color: rgba(244, 247, 255, 0.9) !important;
-          font-size: 0.98rem;
-          line-height: 1.62;
-          margin: 0.2rem 0 1rem;
-        }
-
-        [data-testid="stSidebar"] .mmf-sidebar-example-copy {
-          color: rgba(236, 241, 250, 0.82) !important;
-          font-size: 0.95rem;
-          line-height: 1.6;
-          margin: 0.7rem 0 1.35rem;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stFileUploader"] {
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 24px;
-          padding: 0.6rem;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {
-          background: linear-gradient(
-            180deg,
-            rgba(255, 255, 255, 0.10) 0%,
-            rgba(255, 255, 255, 0.05) 100%
-          ) !important;
-          border: 1px dashed rgba(255, 255, 255, 0.18) !important;
-          border-radius: 24px !important;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] * {
-          color: rgba(243, 247, 255, 0.84) !important;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {
-          background: rgba(255, 255, 255, 0.10) !important;
-          color: #f8fbff !important;
-          border: 1px solid rgba(255, 255, 255, 0.16) !important;
-          border-radius: 999px !important;
-        }
-
-        [data-testid="stSidebar"] [data-testid="stFileUploaderDropzoneInstructions"] span,
-        [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] small {
-          color: rgba(230, 235, 245, 0.66) !important;
-        }
-
-        [data-testid="stSidebar"] .stDownloadButton > button {
-          background: rgba(255, 255, 255, 0.12);
-          color: #f8fbff;
-          border: 1px solid rgba(255, 255, 255, 0.18);
-          border-radius: 999px;
-          min-height: 3rem;
-          font-weight: 650;
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-          transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-        }
-
-        [data-testid="stSidebar"] .stDownloadButton > button:hover {
-          transform: translateY(-1px);
-          background: rgba(255, 255, 255, 0.18);
-          border-color: rgba(255, 255, 255, 0.24);
-        }
-
-        .mmf-sidebar-brand {
-          padding: 0.5rem 0 1.1rem;
-          margin-bottom: 0.6rem;
-        }
-
-        /* Sentence case. The hero kicker is the one eyebrow this system allows;
-           see DESIGN.md, The Eyebrow Rule. */
-        .mmf-sidebar-brand .kicker {
-          font-size: 0.82rem;
-          color: rgba(240, 244, 255, 0.72);
-          margin-bottom: 0.45rem;
-          font-weight: 600;
-        }
-
-        .mmf-sidebar-brand h2 {
-          margin: 0;
-          font-size: 1.45rem;
-          line-height: 1.02;
-          letter-spacing: -0.04em;
-          font-family: var(--ds-font-sans);
-        }
-
-        .mmf-sidebar-brand p {
-          margin: 0.7rem 0 0;
-          color: rgba(237, 241, 249, 0.72);
-          line-height: 1.55;
-          font-size: 0.94rem;
-        }
-
-        .mmf-hero {
-          position: relative;
-          overflow: hidden;
-          border-radius: 28px;
-          padding: 2rem 2.2rem;
-          margin-bottom: 1.25rem;
-          background:
-            radial-gradient(circle at 15% 15%, rgba(92, 123, 255, 0.32), transparent 34%),
-            radial-gradient(circle at 85% 0%, rgba(30, 207, 155, 0.16), transparent 28%),
-            linear-gradient(135deg, #0d1015 0%, #171c24 52%, #0d1015 100%);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          box-shadow: 0 30px 72px rgba(12, 16, 24, 0.22);
-          color: #f8fbff;
-        }
-
-        .mmf-hero::after {
-          content: "";
-          position: absolute;
-          inset: auto -8% -35% auto;
-          width: 240px;
-          height: 240px;
-          background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 70%);
-          pointer-events: none;
-        }
-
-        .mmf-kicker {
-          font-size: 0.76rem;
-          letter-spacing: 0.22em;
-          text-transform: uppercase;
-          color: rgba(244, 247, 255, 0.62);
-          margin-bottom: 0.7rem;
-          font-weight: 700;
-        }
-
-        .mmf-hero h1 {
-          font-family: var(--ds-font-sans);
-          font-size: clamp(2.1rem, 3.8vw, 4rem);
-          line-height: 0.95;
-          letter-spacing: -0.05em;
-          margin: 0 0 0.8rem;
-        }
-
-        .mmf-hero p {
-          max-width: 46rem;
-          font-size: 1rem;
-          line-height: 1.6;
-          color: rgba(242, 245, 252, 0.76);
-          margin: 0 0 1.2rem;
-        }
-
-        .mmf-pill-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.65rem;
-        }
-
-        .mmf-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          padding: 0.56rem 0.9rem;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.09);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          font-size: 0.82rem;
-          font-weight: 650;
-          color: #f8fbff;
-        }
-
-        .mmf-pill--accent {
-          background: linear-gradient(135deg, rgba(79, 109, 255, 0.26), rgba(30, 207, 155, 0.2));
-        }
-
-        .mmf-grid-card {
-          background: var(--mmf-surface);
-          border: 1px solid var(--mmf-line);
-          border-radius: 24px;
-          padding: 1.15rem 1.2rem;
-          min-height: 148px;
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .mmf-grid-card--dark {
-          background: linear-gradient(180deg, #10141b 0%, #181d26 100%);
-          color: #f7f9ff;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .mmf-grid-card .eyebrow,
-        .mmf-grid-card--dark .eyebrow {
-          font-size: 0.82rem;
-          color: var(--mmf-muted);
-          margin-bottom: 0.65rem;
-          font-weight: 600;
-          min-height: 1.05rem;
-        }
-
-        .mmf-grid-card--dark .eyebrow {
-          color: rgba(240, 244, 255, 0.56);
-        }
-
-        .mmf-grid-card .value {
-          font-size: 1.9rem;
-          line-height: 1.08;
-          letter-spacing: -0.04em;
-          font-weight: 700;
-          margin-bottom: 0.55rem;
-          font-family: var(--ds-font-sans);
-          min-height: 2rem;
-          font-variant-numeric: tabular-nums;
-          overflow-wrap: anywhere;
-        }
-
-        .mmf-grid-card .body {
-          color: #5d6574;
-          font-size: 0.95rem;
-          line-height: 1.5;
-          margin-top: auto;
-        }
-
-        .mmf-grid-card--dark .body {
-          color: rgba(238, 242, 252, 0.74);
-        }
-
-        .mmf-tone-good .value {
-          color: #0f9d6c;
-        }
-
-        .mmf-tone-alarm .value {
-          color: var(--mmf-orange);
-        }
-
-        .mmf-tone-watch .value {
-          color: var(--mmf-amber);
-        }
-
-        .mmf-tone-risk .value {
-          color: var(--mmf-red);
-        }
-
-        .mmf-tone-accent .value {
-          color: var(--mmf-blue);
-        }
-
-        .mmf-section-head {
-          margin: 1.2rem 0 0.85rem;
-        }
-
-        .mmf-section-head .label {
-          font-size: 0.82rem;
-          font-weight: 600;
-          color: var(--mmf-muted);
-          margin-bottom: 0.45rem;
-        }
-
-        .mmf-section-head h2 {
-          margin: 0;
-          font-size: 1.7rem;
-          letter-spacing: -0.04em;
-          font-family: var(--ds-font-sans);
-        }
-
-        .mmf-section-head p {
-          margin: 0.4rem 0 0;
-          color: #626a78;
-          max-width: 46rem;
-          line-height: 1.6;
-        }
-
-        .mmf-card-row {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 1rem;
-          align-items: stretch;
-          margin: 0 0 0.25rem;
-        }
-
-        .mmf-card-row.mmf-cols-2 {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .mmf-card-row.mmf-cols-3 {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-
-        .mmf-card-row.mmf-cols-4 {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
-
-        .mmf-threshold-band {
-          display: flex;
-          gap: 0.75rem;
-          flex-wrap: wrap;
-          margin: 0.8rem 0 1rem;
-        }
-
-        .mmf-threshold {
-          flex: 1 1 220px;
-          padding: 0.95rem 1rem;
-          border-radius: 24px;
-          background: rgba(255, 255, 255, 0.74);
-          border: 1px solid rgba(16, 19, 26, 0.07);
-        }
-
-        .mmf-threshold strong {
-          display: block;
-          font-size: 0.95rem;
-          margin-bottom: 0.2rem;
-        }
-
-        .mmf-threshold span {
-          color: #636b79;
-          font-size: 0.84rem;
-        }
-
-        .mmf-threshold.is-active {
-          background: linear-gradient(135deg, rgba(79, 109, 255, 0.16), rgba(30, 207, 155, 0.08));
-          border-color: rgba(79, 109, 255, 0.25);
-        }
-
-        .mmf-empty-grid {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 1rem;
-          margin-top: 1rem;
-        }
-
-        .mmf-empty-card {
-          background: rgba(255, 255, 255, 0.76);
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          border-radius: 24px;
-          padding: 1.2rem;
-          min-height: 190px;
-        }
-
-        .mmf-empty-card h3 {
-          margin: 0.25rem 0 0.5rem;
-          font-size: 1.05rem;
-        }
-
-        .mmf-empty-card p {
-          margin: 0;
-          color: #616877;
-          line-height: 1.55;
-        }
-
-        .mmf-empty-card .index {
-          font-size: 0.82rem;
-          color: var(--mmf-muted);
-          font-weight: 600;
-        }
-
-        [data-testid="stMetric"] {
-          background: rgba(255, 255, 255, 0.78);
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          padding: 1rem 1.15rem;
-          border-radius: 24px;
-        }
-
-        [data-testid="stMetricLabel"] {
-          color: var(--mmf-muted);
-          font-size: 0.82rem;
-          font-weight: 600;
-        }
-
-        [data-testid="stMetricValue"] {
-          font-family: var(--ds-font-sans);
-          letter-spacing: -0.04em;
-          font-size: 2rem;
-          color: #10131a;
-        }
-
-        .stAlert {
-          border-radius: 24px;
-          border: 1px solid rgba(16, 19, 26, 0.08);
-        }
-
-        [data-testid="stExpander"] {
-          background: rgba(255, 255, 255, 0.72);
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          border-radius: 24px;
-          overflow: hidden;
-        }
-
-        [data-testid="stExpander"] details summary p {
-          font-weight: 650;
-          color: #12151d;
-        }
-
-        [data-testid="stDataFrame"] {
-          border-radius: 24px;
-          overflow: hidden;
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          background: rgba(255, 255, 255, 0.8);
-        }
-
-        .stCodeBlock,
-        [data-testid="stCode"] {
-          border-radius: 24px;
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          overflow: hidden;
-        }
-
-        hr {
-          border-color: rgba(16, 19, 26, 0.08);
-          margin: 1.3rem 0;
-        }
-
-        .mmf-footer {
-          color: #6a7281;
-          font-size: 0.87rem;
-          margin-top: 0.6rem;
-        }
-
-        @media (max-width: 900px) {
-          .mmf-hero {
-            padding: 1.5rem 1.35rem;
-            border-radius: 28px;
-          }
-
-          .mmf-empty-grid {
-            grid-template-columns: 1fr;
-          }
-
-          .mmf-card-row,
-          .mmf-card-row.mmf-cols-2,
-          .mmf-card-row.mmf-cols-3,
-          .mmf-card-row.mmf-cols-4 {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        /* Main-area buttons: on-brand accent, never the default red. */
-        /* Primary action: solid Instrument Periwinkle. Mint is reserved for "passed"
-           and is never a gradient partner; see DESIGN.md, The Signature Rule. */
-        [data-testid="stMainBlockContainer"] .stDownloadButton > button,
-        [data-testid="stMainBlockContainer"] .stButton > button {
-          background: var(--mmf-blue);
-          color: #ffffff;
-          border: 1px solid rgba(79, 109, 255, 0.35);
-          border-radius: 999px;
-          min-height: 2.85rem;
-          font-weight: 650;
-          transition: transform 140ms ease-out, box-shadow 140ms ease-out, background 140ms ease-out;
-        }
-
-        [data-testid="stMainBlockContainer"] .stDownloadButton > button p,
-        [data-testid="stMainBlockContainer"] .stButton > button p {
-          color: #ffffff !important;
-        }
-
-        /* The lift is the hover state, not the resting state. Focus styling comes
-           from the shared :focus-visible ring in theme-tokens.css, no glow. */
-        [data-testid="stMainBlockContainer"] .stDownloadButton > button:hover,
-        [data-testid="stMainBlockContainer"] .stButton > button:hover {
-          background: var(--ds-blue-strong);
-          transform: translateY(-1px);
-          color: #ffffff;
-          border-color: rgba(79, 109, 255, 0.5);
-          box-shadow: 0 12px 24px rgba(79, 109, 255, 0.12);
-        }
-
-        /* Cross-vertical heatmap (verticals as columns, dimensions as rows). */
-        .mmf-heatmap-wrap {
-          overflow-x: auto;
-          border-radius: 24px;
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          background: rgba(255, 255, 255, 0.82);
-          margin: 0.25rem 0 0.5rem;
-        }
-
-        .mmf-heatmap {
-          border-collapse: collapse;
-          width: 100%;
-          font-size: 0.9rem;
-        }
-
-        .mmf-heatmap th,
-        .mmf-heatmap td {
-          padding: 0.6rem 0.85rem;
-          text-align: center;
-          border-bottom: 1px solid rgba(16, 19, 26, 0.06);
-          white-space: nowrap;
-        }
-
-        .mmf-heatmap thead th {
-          font-size: 0.82rem;
-          color: #46506a;
-          font-weight: 600;
-          background: rgba(13, 16, 21, 0.04);
-        }
-
-        .mmf-heatmap tbody th {
-          text-align: left;
-          font-weight: 650;
-          color: #10131a;
-          background: rgba(255, 255, 255, 0.92);
-          position: sticky;
-          left: 0;
-        }
-
-        .mmf-heatmap tbody td {
-          font-weight: 600;
-          color: #10131a;
-        }
-
-        .mmf-hm-good {
-          background: rgba(30, 207, 155, 0.22);
-        }
-
-        .mmf-hm-watch {
-          background: rgba(209, 138, 31, 0.22);
-        }
-
-        .mmf-hm-risk {
-          background: rgba(221, 91, 82, 0.24);
-        }
-
-        .mmf-hm-none {
-          background: rgba(16, 19, 26, 0.05);
-          color: #6a7281;
-        }
-
-        .mmf-heatmap .mmf-hm-corner {
-          background: rgba(13, 16, 21, 0.04);
-        }
-
-        .mmf-hm-alarm {
-          background: rgba(224, 123, 26, 0.22);
-        }
-
-        /* Tone-tinted stat cards so status reads at a glance. */
-        .mmf-grid-card.mmf-tone-good:not(.mmf-grid-card--dark) {
-          background: linear-gradient(180deg, rgba(30, 207, 155, 0.16), rgba(255, 255, 255, 0.82));
-          border-color: rgba(30, 207, 155, 0.34);
-        }
-
-        .mmf-grid-card.mmf-tone-watch:not(.mmf-grid-card--dark) {
-          background: linear-gradient(180deg, rgba(209, 138, 31, 0.16), rgba(255, 255, 255, 0.82));
-          border-color: rgba(209, 138, 31, 0.32);
-        }
-
-        .mmf-grid-card.mmf-tone-alarm:not(.mmf-grid-card--dark) {
-          background: linear-gradient(180deg, rgba(224, 123, 26, 0.18), rgba(255, 255, 255, 0.82));
-          border-color: rgba(224, 123, 26, 0.34);
-        }
-
-        .mmf-grid-card.mmf-tone-risk:not(.mmf-grid-card--dark) {
-          background: linear-gradient(180deg, rgba(221, 91, 82, 0.16), rgba(255, 255, 255, 0.82));
-          border-color: rgba(221, 91, 82, 0.32);
-        }
-
-        /* Alerts: keep the semantic tint but force high-contrast dark text. */
-        [data-testid="stAlert"] {
-          color: #0f1720;
-        }
-
-        [data-testid="stAlert"] [data-testid="stMarkdownContainer"],
-        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
-        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] * {
-          color: #0f1720 !important;
-        }
-
-        /* Unified data tables: light, high-contrast, same look as the heatmap. */
-        .mmf-table-wrap {
-          overflow-x: auto;
-          border-radius: 24px;
-          border: 1px solid rgba(16, 19, 26, 0.08);
-          background: rgba(255, 255, 255, 0.9);
-          margin: 0.25rem 0 0.5rem;
-        }
-
-        .mmf-table {
-          border-collapse: collapse;
-          width: 100%;
-          font-size: 0.9rem;
-        }
-
-        .mmf-table th,
-        .mmf-table td {
-          padding: 0.6rem 0.9rem;
-          text-align: left;
-          vertical-align: top;
-          border-bottom: 1px solid rgba(16, 19, 26, 0.06);
-          color: #10131a;
-        }
-
-        .mmf-table thead th {
-          font-size: 0.82rem;
-          color: #46506a;
-          font-weight: 600;
-          background: rgba(13, 16, 21, 0.04);
-          white-space: nowrap;
-        }
-
-        .mmf-table tbody tr:last-child td {
-          border-bottom: none;
-        }
-
-        /* Status chips used inside tables. */
-        .mmf-tag {
-          display: inline-block;
-          padding: 0.18rem 0.6rem;
-          border-radius: 999px;
-          font-size: 0.78rem;
-          font-weight: 700;
-          white-space: nowrap;
-        }
-
-        .mmf-tag-good {
-          background: rgba(30, 207, 155, 0.24);
-          color: #0a6e4c;
-        }
-
-        .mmf-tag-watch {
-          background: rgba(209, 138, 31, 0.24);
-          color: #8a5a08;
-        }
-
-        .mmf-tag-alarm {
-          background: rgba(224, 123, 26, 0.24);
-          color: #97490a;
-        }
-
-        .mmf-tag-risk {
-          background: rgba(221, 91, 82, 0.26);
-          color: #9a2f28;
-        }
-
-        .mmf-tag-accent {
-          background: rgba(79, 109, 255, 0.20);
-          color: #2c3da8;
-        }
-
-        .mmf-tag-none {
-          background: rgba(16, 19, 26, 0.08);
-          color: #565f6e;
-        }
+:root {
+    /* Local names map onto the shared design tokens (mmf/theme-tokens.css). */
+    --paper: var(--ds-paper);
+    --ink: var(--ds-ink);
+    --mute: var(--ds-mute);
+    --rule: var(--ds-rule);
+    --mark: var(--ds-mark);
+    --mark-ink: var(--ds-mark-ink);
+    --sans: var(--ds-font-sans);
+    --mono: var(--ds-font-mono);
+}
+
+/* --- Page: paper and ink, flat, no gradients ------------------------------- */
+.stApp {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+}
+
+.stApp [data-testid="stMarkdownContainer"],
+.stApp p,
+.stApp li,
+.stApp label,
+.stApp [data-baseweb="select"] *,
+.stApp button,
+.stApp input,
+.stApp select,
+.stApp textarea {
+    font-family: var(--sans);
+}
+
+.block-container {
+    padding-top: 4.5rem;
+    padding-bottom: 4rem;
+    max-width: 1440px;
+}
+
+/* Streamlit sets its own heading face; .stApp outranks it. Sections are h2
+   (render_section_header); an h3 sits inside a section. */
+.stApp h1,
+.stApp h2,
+.stApp h3,
+.stApp h4 {
+    color: var(--ink);
+    font-family: var(--sans);
+}
+
+.stApp [data-testid="stMain"] h3 {
+    margin-top: 1.5rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p {
+    color: var(--mute);
+    padding-top: 0.25rem;
+    opacity: 1; /* Streamlit fades captions to 60%, which fails contrast on paper. */
+}
+
+/* Inline code reads as a measured value: mono ink, no tinted chip. */
+.stApp code {
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.9em;
+    padding: 0;
+}
+
+hr {
+    border-color: var(--ink);
+    margin: 3rem 0 0;
+}
+
+/* --- Masthead: one mono line, the run settings on the right ---------------- */
+.lab-masthead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.lab-masthead p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: inherit;
+}
+
+.lab-masthead strong {
+    font-weight: 600;
+}
+
+.lab-masthead span {
+    color: var(--mute);
+}
+
+/* --- The call: the pick is the headline ------------------------------------ */
+.lab-call {
+    container-type: inline-size;
+    padding-top: 2.5rem;
+}
+
+/* Streamlit styles markdown h1 with its own face and size; the doubled class
+   outranks that without !important. */
+.lab-call h1.lab-call__headline.lab-call__headline {
+    margin: 0;
+    padding: 0;
+    font-family: var(--sans);
+    font-size: clamp(3.25rem, 11.5cqw, 7.75rem);
+    font-weight: 300;
+    line-height: 0.92;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    text-wrap: balance;
+}
+
+.lab-call__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2.5rem 4rem;
+    margin-top: 2.25rem;
+}
+
+.lab-call__reason {
+    flex: 1.4 1 26rem;
+}
+
+.lab-call p.lab-call__statement {
+    max-width: 26em;
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--ink);
+    text-wrap: pretty;
+}
+
+/* The one surprise colour on the page: ink text on an orange block (5.5:1). */
+.lab-mark {
+    background: var(--mark);
+    color: var(--mark-ink);
+    padding: 0 0.2em;
+    font-family: var(--mono);
+    font-size: 0.85em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+.lab-mark--words {
+    font-family: var(--sans);
+    font-size: 1em;
+}
+
+/* Room between the figures and the note about the bundled sample. */
+.lab-call {
+    padding-bottom: 1rem;
+}
+
+.lab-figures {
+    flex: 1 1 20rem;
+    margin: 0;
+}
+
+.lab-figures > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--rule);
+}
+
+.lab-figures > div:first-child {
+    border-top-color: var(--ink);
+}
+
+.lab-figures > div:last-child {
+    border-bottom: 1px solid var(--rule);
+}
+
+.lab-figures dt {
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+
+.lab-figures dt span {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--mute);
+}
+
+.lab-figures dd {
+    margin: 0;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 1.6rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A finding in words, not a measured number, stays in the sans. */
+.lab-figures dd.lab-figures__words {
+    flex-shrink: 0;
+    max-width: 12rem;
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+/* A verdict longer than a few words steps down so it stays at three lines. */
+.lab-call h1.lab-call__headline--long.lab-call__headline--long {
+    font-size: clamp(2.6rem, 8cqw, 5.25rem);
+    line-height: 0.96;
+}
+
+/* --- Sections: an ink rule opens each one ----------------------------------- */
+.lab-section {
+    margin-top: 4.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--ink);
+    scroll-margin-top: 4rem;
+}
+
+.stApp .lab-section h2 {
+    margin: 0;
+    padding: 0;
+    font-size: 2.1rem;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+
+.stApp .lab-section .section-copy {
+    margin-top: 0.75rem;
+}
+
+/* The brief is a document inside a section, so its headings step down. */
+.stApp .st-key-brief h1 {
+    padding: 0 0 0.5rem;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+}
+
+.stApp .st-key-brief h2 {
+    padding: 1.25rem 0 0.25rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.stApp .st-key-brief :is(p, li) {
+    max-width: 75ch;
+}
+
+/* --- Prose and notes -------------------------------------------------------- */
+.section-copy {
+    max-width: 66ch;
+    color: var(--mute);
+    line-height: 1.55;
+    margin: 0.6rem 0 1.25rem 0;
+    font-size: 1rem;
+}
+
+/* --- Evidence blocks: flat, ruled, square ----------------------------------- */
+[data-testid="stPlotlyChart"],
+[data-testid="stDataFrame"],
+[data-testid="stExpander"],
+[data-testid="stMetric"] {
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+}
+
+[data-testid="stPlotlyChart"] {
+    padding-top: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+[data-testid="stDataFrame"] {
+    margin-bottom: 1.5rem;
+}
+
+[data-testid="stExpander"] details {
+    border: 0;
+    border-radius: 0;
+}
+
+[data-testid="stExpander"] summary {
+    background: transparent;
+    border-radius: 0;
+}
+
+[data-testid="stExpander"] summary p {
+    font-weight: 600;
+}
+
+/* --- Buttons: ink outline, ink fill on hover -------------------------------- */
+.stButton button,
+.stDownloadButton button {
+    border-radius: 0;
+    border: 1px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    padding: 0.7rem 1rem;
+    min-height: 44px;
+    font-weight: 600;
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.stButton button:hover,
+.stDownloadButton button:hover,
+.stButton button:active,
+.stDownloadButton button:active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+}
+
+.stButton button p,
+.stDownloadButton button p {
+    color: inherit;
+}
+
+[data-testid="stMain"] .stDownloadButton button {
+    width: auto;
+}
+
+/* --- Sidebar: inputs and exports, on paper ---------------------------------- */
+[data-testid="stSidebar"] {
+    background: var(--paper);
+    border-right: 1px solid var(--rule);
+}
+
+[data-testid="stSidebar"] h2 {
+    margin-top: 0;
+    font-size: 1rem;
+}
+
+[data-testid="stSidebar"] .stButton button,
+[data-testid="stSidebar"] .stDownloadButton button {
+    width: 100%;
+}
+
+/* Inputs read as ruled lines: no box, an ink underline, mono values. */
+[data-testid="stNumberInputContainer"],
+[data-testid="stTextInput"] [data-baseweb="input"],
+[data-testid="stSelectbox"] [data-baseweb="select"] > div {
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--ink) !important;
+    border-radius: 0 !important;
+}
+
+[data-testid="stNumberInput"] [data-baseweb="input"],
+[data-testid="stNumberInput"] [data-baseweb="base-input"],
+[data-testid="stTextInput"] [data-baseweb="base-input"],
+[data-testid="stTextArea"] [data-baseweb="base-input"] {
+    background: transparent !important;
+    border: 0 !important;
+}
+
+[data-testid="stTextArea"] [data-baseweb="textarea"] {
+    background: transparent !important;
+    border: 1px solid var(--ink) !important;
+    border-radius: 0 !important;
+}
+
+/* The keyboard position stays visible on inputs that have no box. */
+[data-testid="stNumberInputContainer"]:focus-within,
+[data-testid="stTextInput"] [data-baseweb="input"]:focus-within,
+[data-testid="stTextArea"] [data-baseweb="textarea"]:focus-within,
+[data-testid="stSelectbox"] [data-baseweb="select"] > div:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* The dropdown shows focus on its whole line, not on the hidden text box in it. */
+.stApp [data-testid="stSelectbox"] input:focus-visible {
+    outline: none;
+}
+
+[data-testid="stNumberInput"] input {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    background: transparent;
+}
+
+[data-testid="stNumberInput"] button {
+    background: transparent !important;
+    border-radius: 0 !important;
+}
+
+[data-testid="stFileUploaderDropzone"] {
+    background: transparent !important;
+    border: 1px dashed var(--ink) !important;
+    border-radius: 0 !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.6rem;
+}
+
+[data-testid="stFileUploaderDropzoneInstructions"] {
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    align-items: flex-start !important;
+}
+
+[data-testid="stFileUploaderDropzone"] button {
+    width: auto !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+}
+
+/* The number box of a slider and the marks of radio and checkbox take the ink
+   from primaryColor in .streamlit/config.toml. */
+[data-testid="stSliderThumbValue"],
+[data-testid="stSliderTickBar"] {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Metrics: a ruled figure ------------------------------------------------ */
+[data-testid="stMetric"] {
+    padding: 0.75rem 0 1rem;
+    border-top-color: var(--ink);
+}
+
+[data-testid="stMetricLabel"] p {
+    font-size: 0.95rem;
+    color: var(--ink);
+}
+
+[data-testid="stMetricValue"],
+.stApp [data-testid="stMetricValue"] :is(p, div) {
+    font-family: var(--mono);
+    font-size: 1.6rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Alerts: a ruled note, not a tinted box --------------------------------- */
+[data-testid="stAlert"] > div {
+    background: transparent;
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    color: var(--ink);
+}
+
+/* Severity shows in the outline: thin for a note, thick for a caution, solid ink
+   for a failure. The words carry it too. */
+[data-testid="stAlert"] > div:has([data-testid="stAlertContentWarning"]) {
+    border-width: 3px;
+}
+
+/* A failure is a solid ink block, so it stands out without a second colour. */
+[data-testid="stAlert"] > div:has([data-testid="stAlertContentError"]),
+[data-testid="stAlert"] > div:has([data-testid="stAlertContentError"]) p,
+[data-testid="stAlert"] > div:has([data-testid="stAlertContentError"]) code {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] code {
+    color: var(--ink);
+}
+
+/* --- Ruled tables: hairlines, mono for numbers ------------------------------ */
+.mmf-table-wrap,
+.mmf-heatmap-wrap {
+    overflow-x: auto;
+    margin: 0.5rem 0 1.5rem;
+}
+
+.mmf-table,
+.mmf-heatmap {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+    line-height: 1.45;
+}
+
+.mmf-table {
+    min-width: 44rem;
+}
+
+.mmf-table thead th,
+.mmf-heatmap thead th {
+    padding: 0 1rem 0.6rem 0;
+    border-bottom: 1px solid var(--ink);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--mute);
+    text-align: left;
+    vertical-align: bottom;
+}
+
+.mmf-table td,
+.mmf-heatmap tbody th,
+.mmf-heatmap td {
+    padding: 0.8rem 1rem 0.8rem 0;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+}
+
+.mmf-table td:first-child,
+.mmf-heatmap tbody th {
+    font-weight: 600;
+}
+
+.mmf-table td.mmf-num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Streamlit boxes every markdown table cell. Keep only the bottom rule. */
+.stApp :is(.mmf-table, .mmf-heatmap) tr {
+    border-top: 0;
+}
+
+.stApp :is(.mmf-table, .mmf-heatmap) :is(th, td) {
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+}
+
+/* Status reads by weight, never by hue: plain text is fine, an outline needs
+   care, a thick outline is fragile, a solid ink block is a failure. */
+.mmf-tag {
+    display: inline-block;
+    margin-block: -0.15rem; /* keeps its text level with the row */
+    padding: 0.1rem 0.45rem;
+    border: 1px solid transparent;
+    font-weight: 600;
+}
+
+.mmf-tag-good,
+.mmf-tag-accent,
+.mmf-tag-none {
+    padding-inline: 0;
+}
+
+.mmf-tag-none {
+    color: var(--mute);
+    font-weight: 400;
+}
+
+.mmf-tag-watch {
+    border-color: var(--ink);
+}
+
+.mmf-tag-alarm {
+    border: 3px solid var(--ink);
+}
+
+.mmf-tag-risk {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.stApp .mmf-heatmap-hint {
+    display: none;
+    margin: 0 0 0.75rem;
+    font-size: 0.82rem;
+    color: var(--mute);
+}
+
+/* The row name stays in view while the verticals scroll sideways. */
+.mmf-heatmap tbody th,
+.mmf-heatmap .mmf-hm-corner {
+    position: sticky;
+    left: 0;
+    min-width: 8.5rem;
+    background: var(--paper);
+}
+
+.mmf-heatmap td,
+.mmf-heatmap thead th {
+    min-width: 7rem;
+}
+
+/* On a phone each row stacks, so no column is scrolled out of view. */
+@media (max-width: 640px) {
+    .mmf-table {
+        min-width: 0;
+    }
+
+    .mmf-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .mmf-table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.6rem 1rem;
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--rule);
+    }
+
+    .stApp .mmf-table td {
+        min-width: 0;
+        padding: 0;
+        border-bottom: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mmf-table td:first-child,
+    .mmf-table td.mmf-wide {
+        grid-column: 1 / -1;
+    }
+
+    .mmf-table :is(.mmf-tag-watch, .mmf-tag-alarm, .mmf-tag-risk) {
+        margin-block: 0.15rem;
+    }
+
+    /* Narrow enough that the next vertical shows at the edge. */
+    .mmf-heatmap td,
+    .mmf-heatmap thead th {
+        min-width: 6rem;
+    }
+
+    .stApp .mmf-heatmap-hint {
+        display: block;
+    }
+
+    .mmf-table td::before {
+        content: attr(data-label);
+        display: block;
+        font-family: var(--sans);
+        font-size: 0.82rem;
+        font-weight: 400;
+        color: var(--mute);
+    }
+}
+
+/* --- Score bands: the pack's own band is underlined thick and named --------- */
+.mmf-threshold-band {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1.25rem;
+    margin: 1rem 0 2rem;
+}
+
+.mmf-threshold {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--mute);
+}
+
+.mmf-threshold.is-active {
+    padding-top: calc(0.75rem - 3px);
+    border-top: 4px solid var(--ink);
+    color: var(--ink);
+}
+
+.mmf-threshold strong,
+.mmf-threshold span,
+.mmf-threshold em {
+    display: block;
+    font-style: normal;
+}
+
+.mmf-threshold span {
+    font-family: var(--mono);
+}
+
+.mmf-threshold em {
+    margin-top: 0.4rem;
+    font-weight: 600;
+}
+
+/* --- Sidebar notes and the footer ------------------------------------------- */
+[data-testid="stSidebar"] hr {
+    margin: 1.5rem 0 0.5rem;
+    border-color: var(--rule);
+}
+
+[data-testid="stSidebar"] h3 {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.stApp .mmf-sidebar-note,
+.stApp .mmf-sidebar-example-copy {
+    margin: 0 0 0.75rem;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--mute);
+}
+
+.stApp .mmf-footer {
+    max-width: 66ch;
+    margin-top: 4.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.82rem;
+    color: var(--mute);
+}
+
+@media (max-width: 640px) {
+    .block-container {
+        padding-top: 4rem;
+    }
+
+    .lab-section {
+        margin-top: 3.25rem;
+    }
+}

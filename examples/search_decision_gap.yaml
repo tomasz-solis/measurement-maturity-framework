@@ -4,10 +4,10 @@
 # weak: one decision references a metric that does not exist, a risk-bearing rollout
 # has no guardrail, and there is no operating rhythm. Good metrics, weak system.
 #
-# Designed outcome: 1/2 decisions decision-ready, overall band "Fragile".
+# Designed outcome: 0/2 decisions decision-ready, overall band "Fragile".
 # Weak dimensions: Decision coverage & linkage, Guardrail coverage, Operating rhythm.
 # Metric definition quality stays Strong. Signature debt: decision_linkage (a decision
-# references undefined `query_understanding_score`). See methodology discriminant test.
+# references undefined `query_understanding_score`). See methodology designed-case test.
 #
 # Org-agnostic; shape deliberately differs from the other samples.
 

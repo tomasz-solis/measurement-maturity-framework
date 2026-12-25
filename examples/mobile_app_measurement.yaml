@@ -59,8 +59,9 @@ metrics:
     depends_on: [mobile_events]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM mobile_sessions
-        WHERE started_at >= DATE_TRUNC('week', CURRENT_DATE)
+        SELECT COUNT(DISTINCT s.account_id) FROM mobile_sessions s
+        JOIN active_accounts a ON a.account_id = s.account_id
+        WHERE s.started_at >= DATE_TRUNC('week', CURRENT_DATE)
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM active_accounts
     tests:
@@ -100,7 +101,9 @@ metrics:
     depends_on: [mobile_events]
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM push_settings WHERE opted_in = true
+        SELECT COUNT(DISTINCT p.account_id) FROM push_settings p
+        JOIN mobile_accounts m ON m.account_id = p.account_id
+        WHERE p.opted_in = true
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM mobile_accounts
     tests:

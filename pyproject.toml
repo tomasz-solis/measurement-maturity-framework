@@ -12,7 +12,6 @@ requires-python = ">=3.10"
 dependencies = [
     "streamlit>=1.44.0",
     "PyYAML>=6.0",
-    "sqlparse>=0.5.0",
 ]
 
 [project.optional-dependencies]
@@ -33,7 +32,7 @@ Homepage = "https://github.com/tomasz-solis/measurement-maturity-framework"
 include = ["mmf*"]
 
 [tool.setuptools.package-data]
-mmf = ["theme.css"]
+mmf = ["*.css"]
 
 [tool.black]
 line-length = 88

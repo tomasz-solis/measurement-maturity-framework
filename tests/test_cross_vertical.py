@@ -66,4 +66,3 @@ def test_is_deterministic():
     a = compare_verticals(packs)
     b = compare_verticals(packs)
     assert [g.dimension for g in a.shared_gaps] == [g.dimension for g in b.shared_gaps]
-    assert a.shared_debt_types == b.shared_debt_types

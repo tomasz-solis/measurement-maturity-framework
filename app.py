@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Mapping, Optional
+from typing import Any, Dict, Mapping
 
 import streamlit as st
 import yaml  # type: ignore[import-untyped]
@@ -16,8 +16,16 @@ from mmf.suggestions import deterministic_suggestions
 from mmf.schema import is_v2_pack
 from mmf.vertical_validator import validate_vertical_pack
 from mmf.vertical_scoring import score_vertical
+from mmf.mermaid import build_strategy_mermaid, build_vertical_strategy_mermaid
+from mmf.streamlit_mermaid import render_mermaid
 from mmf.decision_map import build_decision_map
 from mmf.brief import build_brief
+from mmf.headline import (
+    Verdict,
+    comparison_verdict,
+    pack_verdict,
+    vertical_verdict,
+)
 from mmf.cross_vertical import compare_verticals
 from mmf.exports import (
     cross_vertical_matrix_to_csv,
@@ -28,20 +36,16 @@ from mmf.ui import (
     inject_theme_css,
     data_table_html,
     heatmap_table_html,
-    render_hero,
+    render_call,
     render_section_header,
-    stat_card_html,
-    render_stat_card_row,
     threshold_band_html,
-    render_empty_state_cards,
     render_footer,
     severity_rank,
     score_signal,
-    validation_signal,
     issue_counts,
-    suggestion_group_icon,
-    render_sidebar_intro,
+    suggestion_group_label,
     load_sidebar_examples,
+    render_sample_picker,
     render_sidebar_examples,
 )
 
@@ -66,46 +70,6 @@ def _load_yaml_bytes(raw: bytes) -> Dict[str, Any]:
     return data
 
 
-def _dump_yaml_text(obj: Any) -> str:
-    """Serialise a Python object to stable, readable YAML."""
-    return yaml.safe_dump(
-        obj,
-        sort_keys=False,
-        allow_unicode=True,
-        width=100,
-        default_flow_style=False,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Optional dependency wrappers (Mermaid)
-# ---------------------------------------------------------------------------
-
-
-def _try_get_strategy_mermaid_builder() -> Optional[Callable[[Mapping[str, Any]], str]]:
-    """Return the Mermaid strategy builder when available, else None."""
-    try:
-        from mmf.mermaid import build_strategy_mermaid  # type: ignore
-
-        if callable(build_strategy_mermaid):
-            return build_strategy_mermaid
-    except Exception:
-        pass
-    return None
-
-
-def _try_get_mermaid_renderer() -> Optional[Callable[..., None]]:
-    """Return the Streamlit Mermaid renderer when available, else None."""
-    try:
-        from mmf.streamlit_mermaid import render_mermaid  # type: ignore
-
-        if callable(render_mermaid):
-            return render_mermaid
-    except Exception:
-        pass
-    return None
-
-
 # ---------------------------------------------------------------------------
 # Page sections
 # ---------------------------------------------------------------------------
@@ -118,7 +82,6 @@ def _render_validation_section(
 ) -> tuple[int, int]:
     """Render the validation results: status banner, stat cards, and issue table."""
     render_section_header(
-        "Signal 01",
         "Validation",
         "Check the structure first. Scoring still runs when there are issues, but this section "
         "shows how far to trust the input.",
@@ -146,28 +109,21 @@ def _render_validation_section(
         and all((item.get("severity") or "").lower() == "good" for item in items)
     )
 
-    render_stat_card_row(
-        [
-            stat_card_html(
-                "Errors",
-                str(counts["error"]),
-                "Blocking issues that can distort scoring or meaning.",
-                tone="risk",
-            ),
-            stat_card_html(
-                "Warnings",
-                str(counts["warning"]),
-                "Gaps that weaken decision confidence.",
-                tone="watch",
-            ),
-            stat_card_html(
-                "Info",
-                str(counts["info"]),
-                "Optional cleanups and future-proofing notes.",
-                tone="accent",
-            ),
-        ],
-        columns=3,
+    col_a, col_b, col_c = st.columns(3)
+    col_a.metric(
+        "Errors",
+        counts["error"],
+        help="Blocking issues that can distort scoring or meaning.",
+    )
+    col_b.metric(
+        "Warnings",
+        counts["warning"],
+        help="Gaps that weaken decision confidence.",
+    )
+    col_c.metric(
+        "Info",
+        counts["info"],
+        help="Optional cleanups and future-proofing notes.",
     )
 
     issues_sorted = sorted(
@@ -220,21 +176,13 @@ def _render_scoring_section(
 ) -> None:
     """Render the scoring section: summary metrics, threshold band, per-metric table."""
     render_section_header(
-        "Signal 02",
         "Scoring",
         "This score is about metric safety, not business performance. The pack score blends "
         "average metric quality with the weakest metric.",
     )
 
     pack_score = score_result.pack_score
-    if pack_score >= t_ready:
-        pack_label = "Decision-ready"
-    elif pack_score >= t_caution:
-        pack_label = "Usable with caution"
-    elif pack_score >= t_early:
-        pack_label = "Early/fragile"
-    else:
-        pack_label = "Not safe for decisions"
+    pack_label = config.get_threshold_label(pack_score)
 
     col_a, col_b, col_c = st.columns(3)
     col_a.metric(
@@ -269,7 +217,7 @@ def _render_scoring_section(
     metric_rows = [
         {
             "Metric": ms.name,
-            "Signal": _score_signal(ms.score),
+            "Signal": _score_signal(ms.score, config),
             "Score": int(ms.score),
             "Status": ms.status,
             "Tier": ms.tier or " - ",
@@ -290,40 +238,30 @@ def _render_suggestions_section(
 ) -> None:
     """Render the deterministic suggestions section, grouped by metric."""
     render_section_header(
-        "Signal 03",
         "Suggestions",
         "Suggestions are rules-based too, grouped by metric so the next step is easy to see.",
     )
 
-    render_stat_card_row(
-        [
-            stat_card_html(
-                "Needs Attention",
-                str(metrics_needing_attention),
-                "Metrics with at least one warning, info, or critical follow-up.",
-                tone="watch" if metrics_needing_attention else "good",
-            ),
-            stat_card_html(
-                "Total Metrics",
-                str(metric_count),
-                "The full scope of the reviewed pack.",
-                tone="accent",
-            ),
-            stat_card_html(
-                "Strong Signals",
-                str(metrics_showing_strength),
-                "Metrics showing only positive signals in this pass.",
-                tone="good",
-            ),
-        ],
-        columns=3,
+    col_a, col_b, col_c = st.columns(3)
+    col_a.metric(
+        "Metrics to improve",
+        metrics_needing_attention,
+        help="Metrics with at least one warning, info, or critical follow-up.",
+    )
+    col_b.metric(
+        "Metrics with nothing to add",
+        metrics_showing_strength,
+        help="Metrics showing only positive signals in this pass.",
+    )
+    col_c.metric(
+        "Total metrics", metric_count, help="The full scope of the reviewed pack."
     )
 
     if not grouped:
         st.caption("No suggestions.")
         return
 
-    name_by_id = {m.get("id"): m.get("name") for m in metrics if isinstance(m, dict)}
+    name_by_id = {m.get("id"): m.get("name") or m.get("id") for m in metrics}
     ordered_groups = sorted(
         grouped.items(),
         key=lambda pair: (
@@ -339,13 +277,16 @@ def _render_suggestions_section(
     )
 
     for mid, items in ordered_groups:
-        title = f"{suggestion_group_icon(items)} {name_by_id.get(mid, mid)} - {mid}"
+        title = f"[{suggestion_group_label(items)}] {name_by_id.get(mid, mid)} - {mid}"
         with st.expander(title, expanded=False):
-            for it in items:
+            order = {"critical": 0, "warning": 0, "info": 1}
+            for it in sorted(
+                items, key=lambda it: order.get((it.get("severity") or "").lower(), 2)
+            ):
                 sev = (it.get("severity") or "").lower()
                 msg = it.get("message") or ""
                 if sev == "good":
-                    st.success(msg)
+                    st.caption(msg)
                 elif sev in ("warning", "critical"):
                     st.warning(msg)
                 else:
@@ -355,35 +296,25 @@ def _render_suggestions_section(
 def _render_strategy_section(normalized_pack: Mapping[str, Any]) -> None:
     """Render the optional Mermaid strategy tree section."""
     render_section_header(
-        "Signal 04",
         "Strategy Tree",
         "Optional: how the pack rolls up into levers and business outcomes, and where one weak "
         "metric can distort the bigger picture.",
     )
 
-    build_strategy = _try_get_strategy_mermaid_builder()
-    render_mermaid_fn = _try_get_mermaid_renderer()
-
-    if not build_strategy:
-        st.warning("Strategy tree renderer is not available in this build.")
-        return
-
     try:
-        mermaid_code = build_strategy(normalized_pack)
+        mermaid_code = build_strategy_mermaid(normalized_pack)
     except Exception as e:
         st.warning(f"Could not build strategy tree: {e}")
         return
 
-    if not mermaid_code.strip():
+    if not mermaid_code:
+        st.caption("No strategy defined in this pack.")
         return
 
-    if render_mermaid_fn:
-        try:
-            render_mermaid_fn(mermaid_code, height=760)
-        except Exception as e:
-            st.warning(f"Could not render diagram in Streamlit: {e}")
-            st.code(mermaid_code, language="mermaid")
-    else:
+    try:
+        render_mermaid(mermaid_code, height=760)
+    except Exception as e:
+        st.warning(f"Could not render diagram in Streamlit: {e}")
         st.code(mermaid_code, language="mermaid")
 
 
@@ -392,19 +323,7 @@ def _render_strategy_section(normalized_pack: Mapping[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _band_tone(band: str) -> str:
-    """Map a vertical readiness band to a stat-card tone."""
-    b = (band or "").lower()
-    if b.startswith("decision-ready"):
-        return "good"
-    if b.startswith("usable"):
-        return "watch"
-    if b.startswith("fragile"):
-        return "alarm"
-    return "risk"
-
-
-# Band -> heatmap/chip tone (green / amber / red / grey).
+# Band -> status tone. The tone sets the weight of the mark, never a hue.
 _DIM_TONE = {
     "Strong": "good",
     "Partial": "watch",
@@ -418,7 +337,7 @@ _OVERALL_TONE = {
     "Not ready for recurring decisions": "risk",
 }
 
-# Severity -> chip tone, shared by validation tables.
+# Severity -> tag tone, shared by validation tables.
 _SEV_TONE = {"ERROR": "risk", "WARNING": "watch", "INFO": "accent", "CRITICAL": "risk"}
 
 # Plain-English "why this check matters" for the validation panel. Codes not
@@ -438,9 +357,6 @@ _WHY_IT_MATTERS = {
     ),
     "missing_metric_accountable": (
         "With no owner, the metric drifts and no one is responsible when it breaks."
-    ),
-    "metric_sql_syntax_error": (
-        "The query may not run as written. Check it in the warehouse before relying on it."
     ),
     "missing_schema_version": (
         "Without a schema version, future compatibility is harder to track."
@@ -500,7 +416,7 @@ def _decisions_tone(ready: int, total: int) -> str:
 
 
 def _debt_tone(severity: str) -> str:
-    """Map a debt severity to a chip tone."""
+    """Map a debt severity to a tag tone."""
     s = (severity or "").lower()
     if s in {"critical", "high"}:
         return "risk"
@@ -509,15 +425,14 @@ def _debt_tone(severity: str) -> str:
     return "watch"
 
 
-def _score_signal(score: float) -> tuple:
-    """Return a (label, tone) chip for a metric readiness score."""
-    if score >= 80:
-        return "Good", "good"
-    if score >= 60:
-        return "Watch", "watch"
-    if score >= 40:
-        return "Fragile", "alarm"
-    return "Risk", "risk"
+# Short tag text per tone, for the narrow metric tables.
+_SIGNAL_WORD = {"good": "Good", "watch": "Watch", "alarm": "Fragile", "risk": "Risk"}
+
+
+def _score_signal(score: float, config: Any) -> tuple:
+    """Return a (label, tone) tag for a capped metric score."""
+    tone = score_signal(score, config)[1]
+    return _SIGNAL_WORD[tone], tone
 
 
 def _render_why_it_matters(issues: list) -> None:
@@ -586,8 +501,6 @@ def _load_bundled_v2_examples() -> list:
 def _render_v2_strategy(pack: Dict[str, Any]) -> None:
     """Render the v2 strategy tree (Mermaid) for a vertical pack."""
     try:
-        from mmf.mermaid import build_vertical_strategy_mermaid
-
         code = build_vertical_strategy_mermaid(pack)
     except Exception as exc:  # noqa: BLE001 - degrade gracefully in the UI
         st.warning(f"Could not build strategy tree: {exc}")
@@ -597,19 +510,27 @@ def _render_v2_strategy(pack: Dict[str, Any]) -> None:
         st.caption("No strategy or OKRs defined in this pack yet.")
         return
 
-    render_mermaid_fn = _try_get_mermaid_renderer()
-    if render_mermaid_fn:
-        try:
-            render_mermaid_fn(code, height=620)
-            return
-        except Exception as exc:  # noqa: BLE001
-            st.warning(f"Could not render diagram in Streamlit: {exc}")
-    st.code(code, language="mermaid")
+    try:
+        render_mermaid(code, height=620)
+    except Exception as exc:  # noqa: BLE001
+        st.warning(f"Could not render diagram in Streamlit: {exc}")
+        st.code(code, language="mermaid")
 
 
-def _render_v2_pack(pack: Dict[str, Any]) -> None:
+def _render_sample_note(sample: Any) -> None:
+    """Say that a bundled sample is on screen, and how to replace it."""
+    if sample is not None:
+        st.caption(
+            f"Showing the bundled sample **{sample.label}**. {sample.description} "
+            "Upload your own pack in the sidebar to review it instead."
+        )
+
+
+def _render_v2_pack(pack: Dict[str, Any], sample: Any = None) -> None:
     """Render the v2 vertical-readiness view for a single vertical pack."""
     validation = validate_vertical_pack(pack)
+    pack = dict(validation.pack)  # normalised, so a wrong type cannot crash a section
+    config = load_config()
     issues = list(validation.issues or [])
     vertical_score = score_vertical(pack)
     score_result = score_pack(pack)
@@ -617,67 +538,27 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
     brief_md = build_brief(pack, vertical_score)
 
     vertical = pack.get("vertical") or {}
-    if not isinstance(vertical, dict):
-        vertical = {}
     pack_meta = pack.get("pack") or {}
-    if not isinstance(pack_meta, dict):
-        pack_meta = {}
 
     name = str(vertical.get("name") or pack_meta.get("name") or "Untitled Vertical")
-    band = vertical_score.overall_band
-    tone = _band_tone(band)
-    if vertical_score.decisions_total:
-        frac = f"{vertical_score.decisions_ready}/{vertical_score.decisions_total}"
-    else:
-        frac = " - "
-
     with st.sidebar:
         _render_export_buttons(pack, validation, score_result, vertical_score)
 
-    render_hero(
-        name,
-        "Which key decisions are backed by trusted, owned, instrumented metrics, and where the "
-        "gaps are.",
-        [
-            band,
-            f"{frac} decisions ready",
-            f"Schema {pack_meta.get('schema_version', '2.0')}",
-        ],
+    render_call(
+        vertical_verdict(
+            name,
+            str(pack_meta.get("schema_version", "2.0")),
+            vertical_score,
+            decision_views,
+            score_result,
+            issues,
+            config,
+        )
     )
-
-    errors = sum(1 for i in issues if i.severity == "ERROR")
-    warnings = sum(1 for i in issues if i.severity == "WARNING")
-    render_stat_card_row(
-        [
-            stat_card_html(
-                "Readiness", band, "Decision-centric overall band.", tone=tone
-            ),
-            stat_card_html(
-                "Decisions Ready",
-                frac,
-                "Key decisions backed by trusted, owned metrics.",
-                tone=tone,
-            ),
-            stat_card_html(
-                "Measurement Debt",
-                str(len(vertical_score.debt)),
-                "Gaps derived from the graph, plus any authored items.",
-                tone="watch" if vertical_score.debt else "good",
-            ),
-            stat_card_html(
-                "Validation",
-                "Clean" if validation.ok else "Errors",
-                f"{errors} error(s), {warnings} warning(s).",
-                tone="good" if validation.ok else "risk",
-            ),
-        ],
-        columns=2,
-    )
+    _render_sample_note(sample)
 
     # --- Vertical overview ---
-    st.markdown("---")
     render_section_header(
-        "Signal 01",
         "Vertical Overview",
         "What this product area is and who owns its measurement.",
     )
@@ -688,9 +569,7 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
     )
 
     # --- Vertical readiness scorecard ---
-    st.markdown("---")
     render_section_header(
-        "Signal 02",
         "Vertical Readiness",
         "Decision-ready fraction plus a dimension profile, shown as bands, not a falsely precise "
         "number. Missing sections are 'not assessed', not zero.",
@@ -706,9 +585,7 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
     st.markdown(data_table_html(dim_rows), unsafe_allow_html=True)
 
     # --- Decision map ---
-    st.markdown("---")
     render_section_header(
-        "Signal 03",
         "Decision Map",
         "Each recurring decision and whether its measurement can support it.",
     )
@@ -735,9 +612,7 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
                 st.info(dv.next_step)
 
     # --- Measurement debt ---
-    st.markdown("---")
     render_section_header(
-        "Signal 04",
         "Measurement Debt",
         "Derived from the graph (plus any authored items), sorted by severity.",
     )
@@ -757,16 +632,14 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
         st.success("No measurement debt detected from the structure.")
 
     # --- Metric readiness (Layer 1) ---
-    st.markdown("---")
     render_section_header(
-        "Signal 05",
         "Metric Readiness",
         "The v1 structural score for each metric, reused unchanged.",
     )
     metric_rows = [
         {
             "Metric": ms.name,
-            "Signal": _score_signal(ms.score),
+            "Signal": _score_signal(ms.score, config),
             "Score": int(ms.score),
             "Tier": ms.tier or " - ",
             "Status": ms.status,
@@ -778,9 +651,7 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
     st.markdown(data_table_html(metric_rows), unsafe_allow_html=True)
 
     # --- Validation ---
-    st.markdown("---")
     render_section_header(
-        "Signal 06",
         "Validation",
         "Structural and cross-reference checks. Warnings do not block scoring.",
     )
@@ -807,9 +678,7 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
     _render_why_it_matters(issues)
 
     # --- Strategy tree ---
-    st.markdown("---")
     render_section_header(
-        "Signal 07",
         "Strategy Tree",
         "How primary metrics ladder up through OKRs to vertical outcomes and "
         "company goals.",
@@ -817,13 +686,12 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
     _render_v2_strategy(pack)
 
     # --- One-page brief ---
-    st.markdown("---")
     render_section_header(
-        "Signal 08",
         "One-Page Brief",
         "Deterministic Markdown you can paste into a planning doc.",
     )
-    st.markdown(brief_md)
+    with st.container(key="brief"):
+        st.markdown(brief_md)
     render_download_button(
         label="Download brief.md",
         data=brief_md.encode("utf-8"),
@@ -835,15 +703,15 @@ def _render_v2_pack(pack: Dict[str, Any]) -> None:
 
 def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
     """Render the cross-vertical comparison (pattern view, never a ranking)."""
-    render_section_header(
-        "Cross-vertical",
-        "Compare Verticals",
-        "Patterns across verticals: shared gaps and where to focus enablement. It compares "
-        "patterns and doesn't rank verticals.",
-    )
-
     packs = []
     for uploaded in uploaded_list or []:
+        size = len(uploaded.getvalue())
+        if size > MAX_UPLOAD_BYTES:
+            st.warning(
+                f"Skipped {uploaded.name}: {size:,} bytes is over the "
+                f"{MAX_UPLOAD_BYTES:,} byte limit."
+            )
+            continue
         try:
             data = _load_yaml_bytes(uploaded.getvalue())
         except Exception as exc:
@@ -858,16 +726,28 @@ def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
         packs.extend(_load_bundled_v2_examples())
 
     if len(packs) < 2:
-        st.info(
-            "Add at least two v2 vertical packs (or include the bundled samples) "
-            "to compare."
+        render_call(
+            Verdict(
+                headline="Nothing to compare yet",
+                statement=(
+                    "A comparison needs at least two v2 vertical packs. Upload them in "
+                    "the sidebar, or include the bundled samples."
+                ),
+                mark="at least two",
+            )
         )
         return
 
     view = compare_verticals(packs)
+    render_call(comparison_verdict(view))
+    render_section_header(
+        "Compare Verticals",
+        "Patterns across verticals: shared gaps and where to focus enablement. It compares "
+        "patterns and doesn't rank verticals.",
+    )
 
     # Verticals as columns, dimensions as rows: reads top-to-bottom, no
-    # horizontal scrolling, and colour-coded as a heatmap.
+    # horizontal scrolling on a desktop, and the marks get heavier as areas get weaker.
     column_headers = [summary.name for summary in view.summaries]
     heat_rows = [
         (
@@ -887,6 +767,10 @@ def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
                 for s in view.summaries
             ],
         ),
+        (
+            "Areas assessed",
+            [(s.areas_assessed, "none") for s in view.summaries],
+        ),
     ]
     for dim in view.dimension_names:
         heat_rows.append(
@@ -902,7 +786,11 @@ def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
             )
         )
     st.markdown(heatmap_table_html(column_headers, heat_rows), unsafe_allow_html=True)
-    st.caption("Green = strong, amber = partial, red = weak, grey = not assessed.")
+    st.caption(
+        "The heavier the mark, the weaker the area. Plain text needs nothing, an "
+        "outline needs care, a thick outline is fragile, and a solid block is weak "
+        "or not ready. Grey text is not graded."
+    )
     render_download_button(
         label="Download cross_vertical_matrix.csv",
         data=cross_vertical_matrix_to_csv(view).encode("utf-8"),
@@ -911,9 +799,7 @@ def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
         key="cv_matrix_download",
     )
 
-    st.markdown("---")
     render_section_header(
-        "Focus",
         "Shared Gaps",
         "Dimensions that are weak in several verticals. These are the enablement priorities a "
         "cross-vertical owner can act on.",
@@ -941,7 +827,7 @@ def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
     st.caption("This view compares patterns, not a single-number ranking of verticals.")
 
 
-def _render_v1_pack(pack: Dict[str, Any]) -> None:
+def _render_v1_pack(pack: Dict[str, Any], sample: Any = None) -> None:
     """Render the original v1 metric-pack review for a single pack."""
     validation = validate_metric_pack(pack)
     normalized_pack = validation.pack
@@ -953,68 +839,21 @@ def _render_v1_pack(pack: Dict[str, Any]) -> None:
     t_caution = config.thresholds["usable_with_caution"]
     t_early = config.thresholds["early_fragile"]
 
-    pack_meta = pack.get("pack") or {}
-    if not isinstance(pack_meta, dict):
-        pack_meta = {}
+    pack_meta = normalized_pack.get("pack") or {}
 
     metrics = normalized_pack.get("metrics", []) or []
-    metric_count = len(metrics) if isinstance(metrics, list) else 0
-    pack_name = str(pack_meta.get("name", "Untitled Metric Pack"))
-    pack_id = str(pack_meta.get("id", " - "))
-    pack_version = str(pack_meta.get("version", " - "))
-    schema_version = str(pack_meta.get("schema_version", "1.0"))
-    score_lbl, score_tone = score_signal(score_result.pack_score, config)
-    val_label, val_detail, val_tone = validation_signal(issues)
+    metric_count = len(metrics)
 
-    render_hero(
-        pack_name,
-        "One review pass across structure, decision risk and strategy. The weakest metric stays "
-        "visible so stronger ones can't hide it.",
-        [
-            f"{metric_count} metric(s)",
-            f"Version {pack_version}",
-            f"Schema {schema_version}",
-            score_lbl,
-        ],
-    )
+    render_call(pack_verdict(pack_meta, score_result, issues, config))
+    _render_sample_note(sample)
 
-    render_stat_card_row(
-        [
-            stat_card_html(
-                "Pack ID",
-                pack_id,
-                f"Version {pack_version} · Schema {schema_version}",
-                tone="accent",
-                dark=True,
-            ),
-            stat_card_html("Validation", val_label, val_detail, tone=val_tone),
-            stat_card_html(
-                "Pack Score",
-                f"{score_result.pack_score:.2f}",
-                f"{score_lbl}. Average metric score: {score_result.avg_metric_score:.2f}.",
-                tone=score_tone,
-            ),
-            stat_card_html(
-                "Weakest Metric",
-                f"{score_result.min_metric_score:.0f}",
-                f"{metric_count} metric(s) reviewed in this pass.",
-                tone="watch" if score_result.min_metric_score >= t_caution else "risk",
-            ),
-        ],
-        columns=2,
-    )
-
-    st.markdown("---")
     metrics_needing, metrics_strong = _render_validation_section(
         validation, issues, grouped
     )
-    st.markdown("---")
     _render_scoring_section(score_result, config, t_ready, t_caution, t_early)
-    st.markdown("---")
     _render_suggestions_section(
         grouped, metrics, metric_count, metrics_needing, metrics_strong
     )
-    st.markdown("---")
     _render_strategy_section(normalized_pack)
 
 
@@ -1026,17 +865,17 @@ def _render_v1_pack(pack: Dict[str, Any]) -> None:
 def main() -> None:
     """Render the Streamlit app."""
     st.set_page_config(
-        page_title=APP_TITLE, layout="wide", initial_sidebar_state="expanded"
+        page_title=APP_TITLE, layout="wide", initial_sidebar_state="auto"
     )
     inject_theme_css()
 
     sidebar_examples = load_sidebar_examples()
 
     uploaded = None
+    sample = None
     multi_uploads: Any = []
     include_samples = True
     with st.sidebar:
-        render_sidebar_intro()
         st.header("Inputs")
         mode = st.radio(
             "Mode",
@@ -1048,6 +887,7 @@ def main() -> None:
             uploaded = st.file_uploader(
                 "Upload a metric-pack YAML", type=["yaml", "yml"]
             )
+            sample = render_sample_picker(sidebar_examples)
             render_sidebar_examples(sidebar_examples)
         else:
             multi_uploads = (
@@ -1065,19 +905,25 @@ def main() -> None:
         render_footer(FOOTER_TEXT)
         return
 
-    if not uploaded:
-        render_hero(
-            "Review metric packs before they steer decisions.",
-            "A quick check for teams that want clearer metrics and fewer surprises once a KPI "
-            "lands in a dashboard or target.",
-            ["Rules-based review", "No silent edits", "Optional strategy tree"],
+    # --- Parse ---
+    if uploaded:
+        sample = None
+        raw_bytes = uploaded.getvalue()
+    elif sample is not None:
+        raw_bytes = sample.content
+    else:
+        render_call(
+            Verdict(
+                headline="No pack to review yet",
+                statement=(
+                    "Upload a metric pack in the sidebar. The review checks owners, SQL, "
+                    "tests and links to decisions. It never edits your file."
+                ),
+                mark="Upload a metric pack",
+            )
         )
-        render_empty_state_cards()
         render_footer(FOOTER_TEXT)
         return
-
-    # --- Parse ---
-    raw_bytes = uploaded.getvalue()
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         st.error(
             f"File too large ({len(raw_bytes):,} bytes). Maximum is {MAX_UPLOAD_BYTES:,} bytes."
@@ -1091,9 +937,9 @@ def main() -> None:
         st.stop()
 
     if is_v2_pack(pack):
-        _render_v2_pack(pack)
+        _render_v2_pack(pack, sample)
     else:
-        _render_v1_pack(pack)
+        _render_v1_pack(pack, sample)
     render_footer(FOOTER_TEXT)
 
 

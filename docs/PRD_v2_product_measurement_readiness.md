@@ -1,6 +1,6 @@
 # PRD: MetricReady v2, product measurement readiness
 
-Status: draft. Version 2.0-draft. Replaces v1 (metric-pack auditor).
+Status: the MVP in section 21 is built, along with the cross-vertical view that section deferred. The 0 to 100 composite is still deferred. Sections 21 and 23 are kept as written before the build. Version 2.0. Replaces v1 (metric-pack auditor).
 
 ## 1. Naming
 
@@ -49,9 +49,9 @@ Every later section must follow these.
 
 ### P1: count neutrality
 
-Metric count is never a rating input. The framework doesn't score, rank or warn on how many OKRs, KPIs or metrics a vertical has. The schema has no min or max metric range, and no score has a count term.
+Metric count is never a rating input. The framework doesn't score, rank or warn on how many OKRs, KPIs or metrics a vertical has. The schema has no min or max metric range, and no rule reads a target count. Rules that are shares use the number of items as their denominator.
 
-The real concern that a portfolio can be hard to operate is expressed as a count of problems: orphaned metrics, metrics with no role, decisions with no metric, guardrails reviewed nowhere. Many metrics that are all role-clear and decision-linked score well; a few muddled ones score poorly.
+The real concern that a portfolio can be hard to operate is expressed as a count of problems: orphaned metrics, metrics with no role, decisions with no metric. Many metrics that are all role-clear and decision-linked score well; a few muddled ones score poorly.
 
 Banned output language: too many KPIs, KPI overload, bad KPI design, fewer metrics, reduce metrics.
 Preferred: portfolio focus, metric role clarity, decision linkage, operating complexity, measurement coverage, orphaned metric.
@@ -126,7 +126,7 @@ Readiness is worked out over this graph. The central object is the decision, bec
 
 ## 8. Schema (progressive levels)
 
-`schema_version: "2.0"`. Routing is the single source of truth: `"1.0"` goes to the v1 path, `"2.0"` to v2, anything else gets a clear warning and a best-effort v1 path. Existing v1 packs and fixtures must keep passing unchanged.
+`schema_version: "2.0"`. Routing is the single source of truth: `"1.0"` goes to the v1 path, `"2.0"` to v2, anything else gets a clear warning and a best-effort v1 path. Existing v1 packs must keep loading. Their scores follow the current caps.
 
 | Level | Sections | Unlocks |
 |---|---|---|
@@ -192,10 +192,16 @@ metrics:
     depends_on: [setup_completed_event]   # instrumentation ids
     sql:
       numerator: |
-        SELECT COUNT(DISTINCT account_id) FROM setup_events
-        WHERE event = 'first_value' AND days_since_signup <= 14
+        SELECT COUNT(DISTINCT a.account_id) FROM accounts a
+        JOIN setup_events e ON e.account_id = a.account_id
+        WHERE e.event = 'first_value'
+          AND e.days_since_signup <= 14
+          AND a.signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND a.signup_at < CURRENT_DATE - INTERVAL '14 days'
       denominator: |
         SELECT COUNT(DISTINCT account_id) FROM accounts
+        WHERE signup_at >= CURRENT_DATE - INTERVAL '104 days'
+          AND signup_at < CURRENT_DATE - INTERVAL '14 days'
     tests: [{ type: not_null }, { type: range, field: value, min: 0, max: 100 }]
     interpretation_notes: [Read with support_contact_rate.]
   # ... a small, varied set, not a fixed canonical count
@@ -280,7 +286,7 @@ No sentence mentions how many metrics exist.
 
 ### Layer 1: metric readiness (kept)
 
-Unchanged from v1: 0 to 100 per metric via the existing deductions and `pack_floor_weight`. v2 metrics use the same logic.
+0 to 100 per metric via the v1 deductions and `pack_floor_weight`, then the caps for a missing owner, SQL or tests. v2 metrics use the same logic.
 
 ### Layer 2: vertical readiness (new, decision-centric)
 
@@ -290,9 +296,9 @@ Step 1, decision readiness. Each decision gets a status from its graph:
 
 | Status | When |
 |---|---|
-| Ready | All `required_metrics` exist, each is trusted (Layer 1 score at or above the caution threshold) and owned, guardrails exist where the decision type implies risk, and no blocking (`high`/`critical`) instrumentation or definition debt sits on the path. |
+| Ready | All `required_metrics` exist, each is trusted (capped Layer 1 score is decision-ready), guardrails exist where the decision type implies risk, and no required metric depends on a missing event. The methodology doc has the full rules. |
 | Usable with caution | Minor gaps, for example a supporting metric below threshold, or a guardrail that exists but isn't reviewed. |
-| Not ready | A required metric is missing or untrusted, or blocking debt sits on the path. |
+| Not ready | No required metric is named, one is missing or untrusted, or one depends on a missing event. |
 
 Step 2, headline: "N of M key decisions are decision-ready." It counts decisions, which P1 allows.
 
@@ -334,7 +340,6 @@ Derived debt (the default, P2):
 | Metric with no SQL | `definition` |
 | Metric with no owner | `ownership` |
 | `instrumentation.status != complete` | `instrumentation` |
-| Guardrail in no reviewed forum | `operating_rhythm` |
 | OKR with no metric | `strategy_linkage` |
 
 Authored debt covers only what the graph can't see. It never lowers a dimension below what derived debt already implies: disclosing a problem you have must not score worse than hiding it (P4).
@@ -348,7 +353,7 @@ Loads several private packs locally and compares them by pattern, never as a lea
 It shows:
 
 - A matrix of verticals by the eight dimensions, each cell a band, not a number.
-- Shared gaps: dimensions or debt types that are `Weak` or `Partial` across many verticals. This is the signal for prioritising enablement (for example "instrumentation readiness is the most common weak dimension").
+- Shared gaps: dimensions that are `Weak` or `Partial` across many verticals. This is the signal for prioritising enablement (for example "instrumentation readiness is the most common weak dimension").
 - Decision-support coverage: which decision types most often lack trusted metrics.
 
 It never shows a single 0 to 100 score per vertical ranked top to bottom, or any best/worst framing.
@@ -404,19 +409,19 @@ Counts vary between packs and none matches a "2 to 3 OKRs plus 6 KPIs" structure
 
 v1 earned credibility by defending its scoring with evidence. v2 matches that:
 
-- Discriminant validity test (main, deterministic): the three sample packs must rank in the intended order (onboarding, then collaboration, then search, by overall band), and each pack's top derived debt item must be its designed weakness. It is a unit test, a README evidence point and the cheapest honest proof the score means something.
-- Rollup stability: if the optional 0 to 100 composite ships, a sensitivity check in `analysis/` must show the band order holds under reasonable changes to dimension thresholds, like the existing Bayesian study.
+- Designed-case regression test (main, deterministic): search must rank below onboarding and collaboration by overall band, and each gap pack's top derived debt item must be its designed weakness. It is a unit test. The packs were written to produce these results, so it guards the rules and is not evidence that the score predicts anything.
+- Rollup stability: if the optional 0 to 100 composite ships, a sensitivity check in `analysis/` must show the band order holds under reasonable changes to dimension thresholds, like the v1 weight sensitivity study.
 - A v2 case study: one reconstruction of a known public measurement failure mapped onto the vertical model in `case_studies/`, showing what the decision map and debt view would and wouldn't have caught.
 
 ## 18. Functional requirements
 
 | # | Requirement |
 |---|---|
-| FR1 | Schema routing. v1 packs validate and score unchanged; v2 packs unlock vertical analysis; unknown versions warn clearly; missing optional fields never crash. Acceptance: the v1 test suite stays green. |
+| FR1 | Schema routing. v1 packs validate and score under the current caps; v2 packs unlock vertical analysis; unknown versions warn clearly; missing optional fields never crash. Acceptance: the v1 test suite stays green. |
 | FR2 | Vertical validation. Missing vertical id is an error; missing name flagged; missing owner warned; broken cross-references and duplicate ids detected. |
 | FR3 | OKR validation. Several KRs per OKR; KR to metric links validated; broken links flagged; unlinked OKRs flagged as info. |
 | FR4 | Portfolio evaluator (P1). Identifies roles; flags missing roles, orphans (a count of orphans, never of metrics) and missing guardrails on risk-bearing decisions; detects possible duplicate concepts; uses only neutral language; has no count term. |
-| FR5 | Decision map. Lists decisions with owner, cadence, type, required metrics and guardrails; flags missing metric references; links to affected debt; assigns a readiness status. |
+| FR5 | Decision map. Lists decisions with owner, cadence, type, required metrics and guardrails; flags missing metric references; assigns a readiness status. |
 | FR6 | Metric readiness. v1 scoring kept; v2 metrics use the same logic; drivers visible. |
 | FR7 | Vertical readiness. Decision-ready fraction, eight dimension bands and an overall band, with explicit drivers per dimension and no falsely precise headline. |
 | FR8 | Measurement debt. Derived from structure; authored debt merged without penalising disclosure; grouped by type; sorted by severity with a stable tie-break; linked to metrics and decisions; top 3 in the brief. |
@@ -424,7 +429,7 @@ v1 earned credibility by defending its scoring with evidence. v2 matches that:
 | FR10 | Export. Validation as JSON, metric readiness as CSV, vertical profile as CSV, brief as Markdown. |
 | FR11 | Cross-vertical. Loads several local packs; shows the dimension matrix and shared-gap summary; no single-number ranking. |
 | FR12 | Leak guard. CI fails if a committed `examples/` pack is `visibility: private` or has non-null `internal_references`. |
-| FR13 | Tests. v1 compatibility, v2 parsing, broken references, duplicate ids, missing roles, missing guardrails, decision map, debt derivation and sorting, vertical band, brief, discriminant-validity order, leak guard. |
+| FR13 | Tests. v1 compatibility, v2 parsing, broken references, duplicate ids, missing roles, missing guardrails, decision map, debt derivation and sorting, vertical band, brief, designed-case order, leak guard. |
 
 ## 19. Non-functional requirements
 
@@ -481,7 +486,7 @@ MVP, in order:
 1. v2 schema (progressive levels), `V2_SCHEMA.md` and the three sample packs (designed for the section 17 test).
 2. Vertical validator and schema routing (FR1, FR2; the v1 suite stays green).
 3. Decision map (FR5) and derived measurement debt (FR8), the outputs that set v2 apart.
-4. Decision-readiness rollup, dimension bands and overall band (FR7), with the discriminant validity test (section 17).
+4. Decision-readiness rollup, dimension bands and overall band (FR7), with the designed-case regression test (section 17).
 5. One-page brief (FR9) and exports (FR10).
 6. Leak guard and `PRIVATE_USAGE_GUIDE.md` (FR12).
 

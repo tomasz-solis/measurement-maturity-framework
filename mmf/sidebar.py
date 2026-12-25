@@ -44,7 +44,7 @@ _EXAMPLE_METADATA: dict[str, tuple[str, str]] = {
     ),
     "collaboration_portfolio_design.yaml": (
         "Collaboration portfolio design",
-        "Good metrics, but unclear roles and weak decision linkage.",
+        "Good metrics, but two have no role and no link.",
     ),
     "search_decision_gap.yaml": (
         "Search decision gap",
@@ -56,6 +56,10 @@ _EXAMPLE_METADATA: dict[str, tuple[str, str]] = {
     ),
 }
 _PREFERRED_EXAMPLE_ORDER = tuple(_EXAMPLE_METADATA)
+
+# The pack shown before anything is uploaded. A pack with gaps shows what the
+# review finds; a healthy one would open on a page with nothing to report.
+DEFAULT_SAMPLE_FILE = "search_decision_gap.yaml"
 
 
 def repo_root() -> Path:
@@ -165,21 +169,26 @@ def render_sidebar_examples(examples: Sequence[SidebarExample]) -> None:
                 )
 
 
-def render_normalized_download(normalized_yaml_text: str) -> None:
-    """Render the post-upload normalized YAML download button."""
-    render_download_button(
-        label="Download normalized YAML",
-        data=normalized_yaml_text.encode("utf-8"),
-        file_name="normalized_metric_pack.yaml",
-        mime="text/yaml",
+def default_sample_index(examples: Sequence[SidebarExample]) -> int:
+    """Return the position of the default sample, or the first pack if it is absent."""
+    for index, example in enumerate(examples):
+        if example.file_name == DEFAULT_SAMPLE_FILE:
+            return index
+    return 0
+
+
+def render_sample_picker(
+    examples: Sequence[SidebarExample],
+) -> Optional[SidebarExample]:
+    """Let the reader choose which bundled pack to view when nothing is uploaded."""
+    if not examples:
+        return None
+    labels = [example.label for example in examples]
+    choice = st.selectbox(
+        "Or view a bundled sample",
+        labels,
+        index=default_sample_index(examples),
+        key="sample_pack",
+        help="Shown until you upload a pack of your own.",
     )
-
-
-def load_sidebar_downloads() -> list[SidebarExample]:
-    """Backward-compatible alias for loading sidebar examples."""
-    return load_sidebar_examples()
-
-
-def render_sidebar_downloads(examples: Sequence[SidebarExample]) -> None:
-    """Backward-compatible alias for rendering sidebar examples."""
-    render_sidebar_examples(examples)
+    return examples[labels.index(choice)]

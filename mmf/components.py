@@ -1,15 +1,12 @@
-"""Streamlit rendering components for pack analysis results.
+"""Labels and tones for pack analysis results.
 
-These functions translate scored/validated pack data into Streamlit UI.
-They depend on Streamlit but not on session state - all inputs are
-explicit arguments.
+These pure functions turn scored and validated pack data into the words and
+tones the app shows. They make no Streamlit calls.
 """
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
-
-import streamlit as st
 
 
 def severity_rank(sev: str) -> int:
@@ -17,45 +14,19 @@ def severity_rank(sev: str) -> int:
     return {"ERROR": 0, "WARNING": 1, "INFO": 2}.get((sev or "").upper(), 9)
 
 
+# One tone per band, for metric and pack scores alike.
+_BAND_TONE = {
+    "Decision-ready": "good",
+    "Usable with caution": "watch",
+    "Early/fragile": "alarm",
+    "Not safe for decisions": "risk",
+}
+
+
 def score_signal(score: float, config: Any) -> Tuple[str, str]:
-    """Return the threshold label and visual tone string for a pack score."""
+    """Return the band label and tone for a capped metric or pack score."""
     label = config.get_threshold_label(score)
-    if label == "Decision-ready":
-        return label, "good"
-    if label == "Usable with caution":
-        return label, "watch"
-    return label, "risk"
-
-
-def validation_signal(issues: List[Any]) -> Tuple[str, str, str]:
-    """Summarise validation status as (label, detail, tone).
-
-    Tone is one of: 'good', 'watch', 'risk'.
-    """
-    error_count = sum(
-        1
-        for i in issues
-        if getattr(i, "severity", getattr(i, "level", "")).lower() == "error"
-    )
-    warning_count = sum(
-        1
-        for i in issues
-        if getattr(i, "severity", getattr(i, "level", "")).lower() == "warning"
-    )
-
-    if error_count:
-        return (
-            "Errors present",
-            f"{error_count} blocking issue(s) to resolve first.",
-            "risk",
-        )
-    if warning_count:
-        return (
-            "Warnings present",
-            f"{warning_count} warning(s) still worth fixing.",
-            "watch",
-        )
-    return "Schema clean", "No structural issues found in this pass.", "good"
+    return label, _BAND_TONE[label]
 
 
 def issue_counts(issues: List[Any]) -> Dict[str, int]:
@@ -68,30 +39,11 @@ def issue_counts(issues: List[Any]) -> Dict[str, int]:
     return counts
 
 
-def suggestion_group_icon(items: List[Dict[str, str]]) -> str:
-    """Return a colour-coded status dot summarising a metric's suggestion state.
-
-    Green = all good, yellow = minor improvements (info), red = significant
-    changes (warnings/critical). Colour conveys severity faster than a glyph.
-    """
+def suggestion_group_label(items: List[Dict[str, str]]) -> str:
+    """Return the word that sums up a metric's suggestions."""
     severities = {(item.get("severity") or "").lower() for item in items}
     if "critical" in severities or "warning" in severities:
-        return "\U0001f534"  # red circle
+        return "Fix"
     if "info" in severities:
-        return "\U0001f7e1"  # yellow circle
-    return "\U0001f7e2"  # green circle
-
-
-def render_sidebar_intro() -> None:
-    """Render the branded sidebar header and description."""
-    st.markdown(
-        """
-        <div class="mmf-sidebar-brand">
-          <div class="kicker">Measurement Maturity</div>
-          <h2>Metric Pack Review</h2>
-          <p>Upload a pack, grab an example, and review the structure before a
-             number starts steering decisions.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        return "Improve"
+    return "Good"
