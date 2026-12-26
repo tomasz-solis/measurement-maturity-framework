@@ -2,8 +2,6 @@
 
 The sample packs bundled with the app. All are v2 vertical measurement packs (`schema_version: "2.0"`), fictional and company-agnostic. Every metric has SQL, tests and an owner, so each pack scores in the strong band on metric quality.
 
-To recreate the app's look and interaction pattern in another project, see [`streamlit_design_handoff.md`](streamlit_design_handoff.md).
-
 ## Decision-ready packs (what good looks like)
 
 | Pack | Area | What it shows |
@@ -29,7 +27,7 @@ These have well-defined metrics too. The weakness is in the system around them, 
 streamlit run app.py
 ```
 
-In **Review a pack**, upload a file to get the readiness scorecard, decision map, measurement debt, strategy tree and one-page brief. In **Compare verticals**, the bundled packs appear as a heatmap with a shared-gaps summary.
+In **Review a pack**, upload a file to get the readiness scorecard, decision map, measurement debt, strategy tree and one-page brief. In **Compare verticals**, the bundled packs appear as a heatmap with a shared-gaps summary. Once you upload your own, the samples are left out unless you tick them back in.
 
 Or score one from Python:
 

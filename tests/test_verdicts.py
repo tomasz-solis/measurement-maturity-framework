@@ -583,3 +583,85 @@ def test_setting_the_role_to_diagnostic_clears_the_orphan(role):
     loose["role"] = role
     assert _dimension(pack, "Portfolio role clarity").band == "Strong"
     assert not any("loose" in d.id for d in score_vertical(pack).debt)
+
+
+def _not_ready_without_debt(pack: dict) -> list:
+    score = score_vertical(pack)
+    missing = []
+    for decision, result in zip(pack.get("decisions") or [], score.decision_readiness):
+        used = set(decision.get("required_metrics") or []) | set(
+            decision.get("guardrails") or []
+        )
+        if result.status != READY and not any(
+            result.id in item.affected_decisions or used & set(item.affected_metrics)
+            for item in score.debt
+        ):
+            missing.append(result.id)
+    return missing
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted([*ROOT.glob("examples/*.yaml"), *ROOT.glob("templates/vertical_*.yaml")]),
+    ids=lambda p: p.stem,
+)
+def test_every_bundled_decision_that_is_not_ready_has_debt(path):
+    assert not _not_ready_without_debt(yaml.safe_load(path.read_text("utf-8")))
+
+
+@pytest.mark.parametrize(
+    "pack, item",
+    [
+        (_pack(operating_model={"review_cadence": None}), "no_review_rhythm"),
+        (_pack(metrics=[_metric(depends_on=[])]), "no_event_m"),
+        (_pack(metrics=[_metric(status="deprecated")]), "deprecated_m"),
+    ],
+)
+def test_a_caution_is_listed_as_debt_that_does_not_block(pack, item):
+    debt = {d.id: d for d in score_vertical(pack).debt}
+
+    assert not debt[item].blocking
+    assert not _not_ready_without_debt(pack)
+
+
+def test_an_unused_missing_event_keeps_a_ready_pack_ready():
+    pack = _sample()
+    before = score_vertical(pack)
+    pack["instrumentation"].append({"id": "unused", "status": "missing"})
+    after = score_vertical(pack)
+
+    assert after.overall_band == before.overall_band == "Decision-ready"
+    assert after.dimension("Instrumentation readiness").driver == (
+        "Instrumentation the metrics use is complete."
+    )
+
+
+def test_events_no_metric_names_are_not_graded():
+    pack = _pack(metrics=[_metric(depends_on=[])], decisions=[])
+
+    dimension = score_vertical(pack).dimension("Instrumentation readiness")
+    assert dimension.band == "Not assessed"
+
+
+def test_a_blank_id_does_not_crash():
+    pack = _pack(metrics=[_metric(), _metric(id=None)])
+
+    assert score_vertical(pack).debt is not None
+
+
+def test_a_blank_key_is_dropped():
+    pack = _pack(metrics=[_metric(id=None, role=None)])
+
+    metric = validate_vertical_pack(pack).pack["metrics"][0]
+    assert "id" not in metric and "role" not in metric
+
+
+def test_a_deprecated_metric_leaves_the_blend_and_the_weakest_pick():
+    old = _metric("old", accountable="", sql={}, tests=[], status="deprecated")
+    alone = score_pack({"metrics": [_metric("a")]})
+    both = score_pack({"metrics": [_metric("a"), old]})
+
+    assert both.pack_score == alone.pack_score
+    assert both.min_metric_score == alone.min_metric_score
+    assert len(both.metric_scores) == 2
+    assert score_pack({"metrics": [old]}).pack_score > 0

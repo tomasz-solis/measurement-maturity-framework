@@ -36,6 +36,8 @@ NOT_READY = "NOT_READY"
 
 STRONG, PARTIAL, WEAK, NOT_ASSESSED = "Strong", "Partial", "Weak", "Not assessed"
 
+NO_RHYTHM = "there is no clear review rhythm"
+
 # Best -> worst.
 BAND_ORDER = [
     "Decision-ready",
@@ -65,6 +67,7 @@ class DecisionReadiness:
     question: str
     status: str  # READY | USABLE_WITH_CAUTION | NOT_READY
     reasons: List[str] = field(default_factory=list)
+    gaps: List[str] = field(default_factory=list)  # reasons that set the status
 
 
 @dataclass
@@ -181,7 +184,7 @@ def _decision_status(
     if is_risk_bearing(decision) and not guardrails:
         cautions.append("risk-bearing decision has no guardrail")
     if rhythm_weak:
-        cautions.append("there is no clear review rhythm")
+        cautions.append(NO_RHYTHM)
 
     status = NOT_READY if blockers else USABLE if cautions else READY
 
@@ -200,6 +203,7 @@ def _decision_status(
         question=decision.get("question", ""),
         status=status,
         reasons=blockers + cautions + disclosed,
+        gaps=blockers + cautions,
     )
 
 
@@ -403,7 +407,8 @@ def _score_dimensions(
             )
         )
     else:
-        states = set(declared.values()) | gap_states
+        named = {eid for m in metrics for eid in m.get("depends_on") or []}
+        states = {declared[eid] for eid in named if eid in declared} | gap_states
         used = {
             mid
             for d in decisions
@@ -418,8 +423,10 @@ def _score_dimensions(
                 PARTIAL,
                 "Some instrumentation is incomplete or has no entry.",
             )
+        elif states:
+            band, driver = STRONG, "Instrumentation the metrics use is complete."
         else:
-            band, driver = STRONG, "Declared instrumentation is complete."
+            band, driver = NOT_ASSESSED, "No metric names an instrumentation event."
         dims.append(Dimension("Instrumentation readiness", band, driver))
 
     # 6. Ownership clarity

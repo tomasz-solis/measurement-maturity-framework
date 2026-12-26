@@ -192,7 +192,7 @@ Do:
 
 - Keep `theme-tokens.css` byte-identical across the three repos. A token change is a three-repo change.
 - Alias the shared tokens locally in `mmf/theme.css` (`--paper`, `--ink`, `--mark`). Never redefine their values.
-- Put the verdict in the headline and what decides it in the orange mark. Build both in `mmf/headline.py`. A fix leads only when it unblocks a decision; otherwise the decision's own first reason does.
+- Put the verdict in the headline and what decides it in the orange mark. Build both in `mmf/headline.py`. A decision that lacks only a regular review leads. Otherwise a fix leads only when it unblocks a decision, and if none does, the decision's own first reason does.
 - Show status by weight: plain text needs nothing, a 1px outline needs care, a 3px outline is fragile, a solid ink block is a failure. The word is always there too.
 - Draw the strategy tree in ink on paper. The area under review is the solid block (`mmf/mermaid.py`).
 - Use the mono for measured numbers and run settings. A finding in words stays in the sans.

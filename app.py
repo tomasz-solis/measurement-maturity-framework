@@ -20,6 +20,7 @@ from mmf.mermaid import build_strategy_mermaid, build_vertical_strategy_mermaid
 from mmf.streamlit_mermaid import render_mermaid
 from mmf.decision_map import build_decision_map
 from mmf.brief import build_brief
+from mmf.quick_check import check_decision
 from mmf.headline import (
     Verdict,
     comparison_verdict,
@@ -64,9 +65,16 @@ MAX_UPLOAD_BYTES = 1_000_000  # 1 MB
 
 def _load_yaml_bytes(raw: bytes) -> Dict[str, Any]:
     """Parse raw YAML bytes and return a dict, raising ValueError on bad input."""
-    data = yaml.safe_load(raw.decode("utf-8"))
+    try:
+        data = yaml.safe_load(raw.decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        raise ValueError("The file is not UTF-8 text.") from exc
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f" Look near line {mark.line + 1}." if mark else ""
+        raise ValueError(f"The file is not valid YAML.{where}") from exc
     if not isinstance(data, dict):
-        raise ValueError("Top-level YAML must be a mapping (object).")
+        raise ValueError("The file must have named sections at the top, not a list.")
     return data
 
 
@@ -199,12 +207,18 @@ def _render_scoring_section(
     col_b.metric(
         "Weakest Metric",
         f"{score_result.min_metric_score:.0f}",
-        help="Lowest individual metric score. The pack score is pulled toward this value.",
+        help=(
+            "Lowest metric score. The pack score is pulled toward this value. "
+            "Deprecated metrics are left out while any other metric exists."
+        ),
     )
     col_c.metric(
         "Average Metric",
         f"{score_result.avg_metric_score:.2f}",
-        help="Simple average across all metric scores before the floor is applied.",
+        help=(
+            "Simple average of the metric scores before the floor is applied. "
+            "Deprecated metrics are left out while any other metric exists."
+        ),
     )
 
     st.markdown(
@@ -526,6 +540,39 @@ def _render_sample_note(sample: Any) -> None:
         )
 
 
+def _render_quick_check() -> None:
+    """Let a visitor check one decision of their own with six checkboxes."""
+    with st.expander("Check one of your own decisions", expanded=False):
+        st.markdown(
+            "Pick one decision and the metric it rests on. Tick what you can confirm. "
+            "An unticked box counts as missing, so this is the strict reading."
+        )
+        result = check_decision(
+            owner=st.checkbox("The metric has a named owner.", key="quick_owner"),
+            query=st.checkbox(
+                "Its query is saved where others can review it.", key="quick_query"
+            ),
+            tests=st.checkbox("An automated test checks it.", key="quick_tests"),
+            tracking=st.checkbox(
+                "The tracking it needs is complete.", key="quick_tracking"
+            ),
+            guardrail=st.checkbox(
+                "A guardrail is watched, or a wrong call could do no harm.",
+                key="quick_guardrail",
+            ),
+            review=st.checkbox(
+                "The decision is reviewed regularly.", key="quick_review"
+            ),
+        )
+        st.markdown(f"**{result.headline}**")
+        if result.fixes:
+            st.markdown("\n".join(f"- {fix}" for fix in result.fixes))
+        st.caption(
+            "Based only on your answers. The app has not seen your query, tests or "
+            "data. It did not ask about the metric's description, unit, grain or tier."
+        )
+
+
 def _render_v2_pack(pack: Dict[str, Any], sample: Any = None) -> None:
     """Render the v2 vertical-readiness view for a single vertical pack."""
     validation = validate_vertical_pack(pack)
@@ -553,9 +600,12 @@ def _render_v2_pack(pack: Dict[str, Any], sample: Any = None) -> None:
             score_result,
             issues,
             config,
+            pack,
         )
     )
     _render_sample_note(sample)
+    if sample is not None:
+        _render_quick_check()
 
     # --- Vertical overview ---
     render_section_header(
@@ -656,7 +706,10 @@ def _render_v2_pack(pack: Dict[str, Any], sample: Any = None) -> None:
         "Structural and cross-reference checks. Warnings do not block scoring.",
     )
     if validation.ok:
-        st.success("No structural errors. Review warnings below.")
+        note = "No structural errors."
+        if issue_counts(issues)["warning"]:
+            note += " Review the warnings below."
+        st.success(note)
     else:
         st.error("Structural errors found. Fix these first.")
     if issues:
@@ -724,6 +777,16 @@ def _render_cross_vertical(uploaded_list: Any, include_samples: bool) -> None:
 
     if include_samples:
         packs.extend(_load_bundled_v2_examples())
+
+    unique: list = []
+    for name, data in packs:
+        if any(data == other for _, other in unique):
+            st.warning(
+                f"Skipped {name}: the same content is already in the comparison."
+            )
+        else:
+            unique.append((name, data))
+    packs = unique
 
     if len(packs) < 2:
         render_call(
@@ -888,7 +951,7 @@ def main() -> None:
                 "Upload a metric-pack YAML", type=["yaml", "yml"]
             )
             sample = render_sample_picker(sidebar_examples)
-            render_sidebar_examples(sidebar_examples)
+            render_sidebar_examples(sample)
         else:
             multi_uploads = (
                 st.file_uploader(
@@ -898,7 +961,12 @@ def main() -> None:
                 )
                 or []
             )
-            include_samples = st.checkbox("Include bundled v2 sample packs", value=True)
+            # The key changes with the uploads, so the default is applied again.
+            include_samples = st.checkbox(
+                "Include bundled v2 sample packs",
+                value=not multi_uploads,
+                key=f"include_samples_{bool(multi_uploads)}",
+            )
 
     if mode == "Compare verticals":
         _render_cross_vertical(multi_uploads, include_samples)
@@ -932,8 +1000,8 @@ def main() -> None:
 
     try:
         pack = _load_yaml_bytes(raw_bytes)
-    except Exception as e:
-        st.error(f"Could not parse YAML: {e}")
+    except ValueError as exc:
+        st.error(f"Cannot use this file. {exc}")
         st.stop()
 
     if is_v2_pack(pack):

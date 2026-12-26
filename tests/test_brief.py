@@ -38,6 +38,21 @@ def test_brief_surfaces_the_designed_gap():
     assert "query-understanding" in md.lower() or "query_understanding" in md.lower()
 
 
+def test_brief_leads_with_the_action_the_page_leads_with():
+    actions = build_brief(_load("search_decision_gap.yaml")).split("next actions\n")[1]
+    assert actions.startswith("1. Closest to ready: ")
+    assert "Set one and 1 of 2 is ready." in actions
+    assert "3. " in actions and "4. " not in actions
+
+
+def test_brief_names_a_missing_review_once():
+    pack = _load("onboarding_measurement_ready.yaml")
+    pack["operating_model"] = {**pack["operating_model"], "review_cadence": None}
+    actions = build_brief(pack).split("next actions\n")[1]
+    assert "only lacks a regular review" in actions
+    assert "Set a regular review" not in actions
+
+
 def test_brief_is_deterministic():
     pack = _load("collaboration_portfolio_design.yaml")
     assert build_brief(pack) == build_brief(pack)

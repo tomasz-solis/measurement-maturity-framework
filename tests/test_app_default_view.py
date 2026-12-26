@@ -4,11 +4,46 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+import streamlit
+import yaml
 from streamlit.testing.v1 import AppTest
 
 from mmf import sidebar
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+class _Upload:
+    """The part of an uploaded file the compare view reads."""
+
+    def __init__(self, name: str, content: bytes) -> None:
+        self.name = name
+        self._content = content
+
+    def getvalue(self) -> bytes:
+        return self._content
+
+
+def _compare(monkeypatch: pytest.MonkeyPatch, *uploads: _Upload) -> AppTest:
+    """Open the compare view as if these files had been uploaded."""
+    real = streamlit.file_uploader
+
+    def fake(label: str, *args: object, **kwargs: object) -> object:
+        if label == "Upload vertical packs":
+            return list(uploads)
+        return real(label, *args, **kwargs)
+
+    monkeypatch.setattr(streamlit, "file_uploader", fake)
+    app = AppTest.from_file(APP_PATH, default_timeout=120).run()
+    app.radio[0].set_value("Compare verticals").run()
+    assert not app.exception
+    return app
+
+
+def _sample_upload(name: str) -> _Upload:
+    return _Upload(name, (EXAMPLES / name).read_bytes())
 
 
 def _page_text(app: AppTest) -> str:
@@ -68,3 +103,70 @@ class TestAppOpensOnASample:
 
         assert not app.exception
         assert "10 of 14 decisions ready</h1>" in _page_text(app)
+
+
+class TestCompareUploads:
+    """Uploaded packs are compared on their own."""
+
+    def test_uploads_count_only_their_own_decisions(self, monkeypatch):
+        app = _compare(
+            monkeypatch,
+            _sample_upload("search_decision_gap.yaml"),
+            _sample_upload("onboarding_measurement_ready.yaml"),
+        )
+
+        assert not app.checkbox[0].value
+        assert "2 of 4 decisions ready</h1>" in _page_text(app)
+
+    def test_the_same_content_is_skipped_and_said(self, monkeypatch):
+        app = _compare(
+            monkeypatch,
+            _sample_upload("search_decision_gap.yaml"),
+            _sample_upload("onboarding_measurement_ready.yaml"),
+        )
+        app.checkbox[0].check().run()
+
+        assert "10 of 14 decisions ready</h1>" in _page_text(app)
+        skipped = [w.value for w in app.warning if "same content" in w.value]
+        assert len(skipped) == 2
+
+    def test_two_packs_with_one_name_show_their_files(self, monkeypatch):
+        first = yaml.safe_load(
+            (EXAMPLES / "search_decision_gap.yaml").read_text(encoding="utf-8")
+        )
+        second = {**first, "decisions": first["decisions"][:1]}
+        app = _compare(
+            monkeypatch,
+            _Upload("a.yaml", yaml.safe_dump(first).encode("utf-8")),
+            _Upload("b.yaml", yaml.safe_dump(second).encode("utf-8")),
+        )
+
+        text = _page_text(app)
+        assert "Search &amp; Discovery (a.yaml)" in text
+        assert "Search &amp; Discovery (b.yaml)" in text
+
+
+class TestPageNotes:
+    """Small statements on the review page."""
+
+    def test_no_warnings_means_no_mention_of_them(self):
+        app = AppTest.from_file(APP_PATH, default_timeout=120).run()
+        app.selectbox(key="sample_pack").set_value("Onboarding (healthy)").run()
+
+        assert [note.value for note in app.success if "structural" in note.value] == [
+            "No structural errors."
+        ]
+
+    def test_the_quick_check_scores_the_ticked_boxes(self):
+        app = AppTest.from_file(APP_PATH, default_timeout=120).run()
+        assert "**Nothing ticked yet: 6 gaps.**" in _page_text(app)
+
+        for key in ("owner", "query", "tests", "tracking", "guardrail", "review"):
+            app.checkbox(key=f"quick_{key}").check()
+        app.run()
+
+        assert not app.exception
+        assert "**Ready, if your answers are right.**" in _page_text(app)
+        assert any(
+            note.value.startswith("Based only on your answers.") for note in app.caption
+        )

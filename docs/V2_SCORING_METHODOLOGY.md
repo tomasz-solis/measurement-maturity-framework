@@ -21,7 +21,7 @@ No rule reads a target number of OKRs, KPIs or metrics (PRD P1). Role clarity, o
 
 ### Layer 1
 
-The v1 model: each metric starts at 100 and loses points for structural gaps (tier V0 or no tier, missing owner, SQL, tests, description, grain, unit). A missing owner, SQL or tests also caps the score, and `pack_floor_weight` blends the metrics into a pack score. See [SCORING_METHODOLOGY.md](../SCORING_METHODOLOGY.md). v2 metrics use the same code.
+The v1 model: each metric starts at 100 and loses points for structural gaps (tier V0 or no tier, missing owner, SQL, tests, description, grain, unit). A missing owner, SQL or tests also caps the score, and `pack_floor_weight` blends the metrics into a pack score. Deprecated metrics are left out of the pack score while any other metric exists. See [SCORING_METHODOLOGY.md](../SCORING_METHODOLOGY.md). v2 metrics use the same code.
 
 ## Layer 2: vertical readiness
 
@@ -82,7 +82,7 @@ Each dimension gets an ordinal band (`Strong`, `Partial`, `Weak`, `Not assessed`
 | 2 | Metric definition quality | From the capped L1 pack score: `Strong` at 80 or more, `Partial` at 60 or more, else `Weak`. Names the weakest metric that is not decision-ready. |
 | 3 | Portfolio role clarity | `Strong` if every metric has a `role`, there are no orphans and at least one `primary_metric`. `Partial` if at least 80% have roles and at most 20% are orphaned. Else `Weak`. An orphan links to no decision and no OKR. A metric with role `diagnostic` or `diagnostic_metric` is never an orphan. Not assessed without roles (L0). |
 | 4 | Guardrail coverage | Over risk-bearing decisions: `Strong` if all have a guardrail, `Partial` if at least 50% do, else `Weak`. Not assessed without risk-bearing decisions. |
-| 5 | Instrumentation readiness | `Weak` if any event is `missing`. `Partial` if any is partial (any other status) or undeclared, or a metric used by a decision names no event. Else `Strong`. Not assessed without `instrumentation` and `depends_on`. |
+| 5 | Instrumentation readiness | Counts only events some metric names in `depends_on`. `Weak` if any of them is `missing`. `Partial` if any is partial (any other status) or undeclared, or a metric used by a decision names no event. Else `Strong`. Not assessed without `instrumentation` and `depends_on`, or when no metric names an event and no decision uses a metric. |
 | 6 | Ownership clarity | `Strong` if all metrics and decisions have owners. `Partial` at 80% or more. Else `Weak`. |
 | 7 | Operating rhythm | `Strong` if `review_cadence` is set and there is `decision_log_exists: true` or a recorded `last_reviewed` date. The age of the date is not checked. `Partial` with cadence only. `Weak` with neither. Not assessed without `operating_model`. |
 | 8 | Strategy / OKR linkage | Two shares: primary and supporting metrics linked to a defined OKR, and key results that resolve to a defined metric. `Strong` if both exist and are at least 0.8. `Partial` if either is at least 0.5. Else `Weak`. Not assessed without `okrs`, or when both shares are empty. |
@@ -134,6 +134,11 @@ Worked out from the graph, not written by hand:
 | Event not complete, or named in `depends_on` with no entry | `instrumentation` | medium (high if missing) |
 | Risk-bearing decision with no guardrail | `operating_rhythm` | medium |
 | OKR key result with no resolvable metric | `strategy_linkage` | low |
+| `operating_model` with no `review_cadence` | `operating_rhythm` | medium |
+| Metric used by a decision names no event in `depends_on` | `instrumentation` | medium |
+| Decision uses a deprecated metric | `definition` | medium |
+
+With the default config, every decision that is not ready has at least one derived item.
 
 ### Authored
 

@@ -64,7 +64,8 @@ def score_pack(
     if config is None:
         config = load_config()
     metric_scores = [_score_metric(metric, config) for metric in metrics]
-    scores = [m.score for m in metric_scores]
+    counted = counted_metrics(metric_scores)
+    scores = [m.score for m in counted]
     pack_score = _blend(scores, config)
 
     # A pack is decision-ready only if every active metric is.
@@ -82,11 +83,18 @@ def score_pack(
         avg_metric_score=round(sum(scores) / len(scores), 2) if scores else 0.0,
         min_metric_score=round(min(scores, default=0.0), 2),
         metric_scores=metric_scores,
-        uncapped_score=round(
-            _blend([m.uncapped_score for m in metric_scores], config), 2
-        ),
+        uncapped_score=round(_blend([m.uncapped_score for m in counted], config), 2),
         weakest_not_ready=min(not_ready, key=lambda m: m.score, default=None),
     )
+
+
+def counted_metrics(metric_scores: List[MetricScore]) -> List[MetricScore]:
+    """The metrics the pack score is read from.
+
+    Deprecated metrics are left out while any other metric exists.
+    """
+    active = [m for m in metric_scores if m.status.lower() != "deprecated"]
+    return active or metric_scores
 
 
 def _blend(scores: List[float], config: ScoringConfig) -> float:

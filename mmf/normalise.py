@@ -190,7 +190,10 @@ def _text(holder: Any, key: str, where: str, problems: List[Problem]) -> None:
     if not isinstance(holder, dict):
         return
     value = holder.get(key)
-    if value is None or isinstance(value, str):
+    if value is None:
+        holder.pop(key, None)  # a blank key reads as absent, never as None
+        return
+    if isinstance(value, str):
         return
     problems.append((f"{where}.{key}", f"`{key}` must be text."))
     if isinstance(value, (int, float, dt.date)) and not isinstance(value, bool):
@@ -208,7 +211,10 @@ def _strict_text(
 ) -> None:
     """Fields that drive a score: anything but text is ignored or replaced."""
     value = holder.get(key)
-    if value is None or isinstance(value, str):
+    if value is None:
+        holder.pop(key, None)
+        return
+    if isinstance(value, str):
         return
     problems.append((f"{where}.{key}", f"`{key}` must be text."))
     if fallback is None:

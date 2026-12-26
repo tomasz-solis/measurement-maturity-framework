@@ -56,6 +56,7 @@ These rules now decide the result differently from earlier versions.
 - Authored `measurement_debt` is listed and no longer changes a status or band. A weak review rhythm now applies to decisions without guardrails too.
 - A v2 pack is at most Usable with caution while any active metric is not ready. Strategy linkage is Strong only with both outcome metrics and key results. A diagnostic metric is no longer counted as an orphan. A decision that uses a deprecated metric, or one that names no instrumentation event, is at most usable with caution.
 - Fields of the wrong type are reported as errors instead of crashing the page. The SQL syntax check is gone.
+- Deprecated metrics are left out of the pack score while any other metric exists. The instrumentation grade counts only events some metric uses.
 
 Of the bundled samples, Search decision gap goes from 1 of 2 decisions ready to 0 of 2, and Reporting operating gap from 2 of 2 to 0 of 2. Both keep their overall band.
 
@@ -71,7 +72,10 @@ In the app:
 
 1. The app opens on a bundled sample, Search decision gap, already scored. Pick another under **Or view a bundled sample**, upload your own pack, or start from `templates/`.
 2. Review the vertical readiness, decision map, measurement debt, strategy tree and brief.
-3. Or pick **Compare verticals** for the heatmap across the bundled packs.
+3. Or pick **Compare verticals** for the heatmap across the bundled packs. Once you upload packs, the samples are left out unless you tick them back in.
+4. To try the rules on a decision of your own without YAML, open **Check one of your own decisions** under a sample verdict. It relies only on your six answers.
+
+The sidebar offers the sample on screen and a blank template as downloads. The samples are made up.
 
 ## Scope
 
@@ -192,7 +196,7 @@ pack_score = (1 - pack_floor_weight) * average_metric_score
            + pack_floor_weight * min_metric_score
 ```
 
-The default `pack_floor_weight` is `0.3`, so the weakest metric still pulls the pack down. A pack with any active metric under 80 is capped at 79.
+Deprecated metrics are left out of both figures while any other metric exists. The default `pack_floor_weight` is `0.3`, so the weakest metric still pulls the pack down. A pack with any active metric under 80 is capped at 79.
 
 ### Reading the score
 

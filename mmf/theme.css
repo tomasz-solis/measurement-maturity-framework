@@ -706,8 +706,7 @@ hr {
     font-weight: 700;
 }
 
-.stApp .mmf-sidebar-note,
-.stApp .mmf-sidebar-example-copy {
+.stApp .mmf-sidebar-note {
     margin: 0 0 0.75rem;
     font-size: 0.82rem;
     line-height: 1.45;

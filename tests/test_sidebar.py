@@ -49,60 +49,34 @@ class TestSidebarExamples:
             "Notifications",
         ]
 
-    def test_render_sidebar_examples_renders_only_example_downloads(self, monkeypatch):
-        """The sidebar should render one download button per example pack."""
-        examples = [
-            sidebar.SidebarExample(
-                label="Generic product example",
-                file_name="generic_product_metric_pack.yaml",
-                content=b"pack: generic",
-                description="A full reference pack.",
-            ),
-            sidebar.SidebarExample(
-                label="Mixed maturity example",
-                file_name="mixed_maturity_pack.yaml",
-                content=b"pack: mixed",
-                description="A pack with one weaker metric.",
-            ),
-        ]
-
-        subheaders: list[str] = []
-        buttons: list[dict[str, object]] = []
+    def test_sidebar_offers_the_sample_and_the_blank_template(self, monkeypatch):
+        """Two downloads: the sample on screen and the v2 template."""
+        sample = sidebar.SidebarExample(
+            label="Mixed maturity example",
+            file_name="mixed_maturity_pack.yaml",
+            content=b"pack: mixed",
+            description="A pack with one weaker metric.",
+        )
+        buttons: dict[str, str] = {}
         markdown_calls: list[str] = []
 
         def fake_markdown(body: str, **kwargs: object) -> None:
-            """Capture sidebar markdown blocks so the copy can be asserted."""
             markdown_calls.append(body)
-
-        monkeypatch.setattr(sidebar.st, "markdown", fake_markdown)
-        monkeypatch.setattr(sidebar.st, "subheader", subheaders.append)
 
         def fake_download_button(
             *, label: str, data: bytes, file_name: str, mime: str
         ) -> bool:
-            """Record example download button calls for inspection."""
-            buttons.append(
-                {
-                    "label": label,
-                    "data": data,
-                    "file_name": file_name,
-                    "mime": mime,
-                }
-            )
+            buttons[label] = file_name
             return False
 
+        monkeypatch.setattr(sidebar.st, "markdown", fake_markdown)
+        monkeypatch.setattr(sidebar.st, "subheader", lambda title: None)
         monkeypatch.setattr(sidebar, "render_download_button", fake_download_button)
 
-        sidebar.render_sidebar_examples(examples)
+        sidebar.render_sidebar_examples(sample)
 
-        assert subheaders == ["Example Packs"]
-        assert [button["label"] for button in buttons] == [
-            "Generic product example",
-            "Mixed maturity example",
-        ]
-        assert all(button["mime"] == "text/yaml" for button in buttons)
-        assert all("template" not in str(button["label"]).lower() for button in buttons)
-        rendered_markup = "\n".join(markdown_calls)
-        assert 'class="mmf-sidebar-note"' in rendered_markup
-        assert "Download one of the repo examples" in rendered_markup
-        assert 'class="mmf-sidebar-example-copy"' in rendered_markup
+        assert buttons == {
+            "Download this sample": "mixed_maturity_pack.yaml",
+            "Download the blank template": sidebar.TEMPLATE_FILE,
+        }
+        assert "The samples are made up." in "\n".join(markdown_calls)

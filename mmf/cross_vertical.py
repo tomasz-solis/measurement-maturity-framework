@@ -12,6 +12,7 @@ to compare the bundled sample packs as a demonstration.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
@@ -72,9 +73,12 @@ def compare_verticals(
     safe = [(label, normalise_pack(pack)[0]) for label, pack in named_packs]
     scored = [(label, pack, score_vertical(pack)) for label, pack in safe]
 
+    shared = Counter(_name_and_id(pack, label)[0] for label, pack, _ in scored)
     summaries: List[VerticalSummary] = []
     for label, pack, result in scored:
         name, vid = _name_and_id(pack, label)
+        if shared[name] > 1:
+            name = f"{name} ({label})"
         summaries.append(
             VerticalSummary(
                 id=vid,

@@ -265,6 +265,7 @@ def derive_debt(pack: Mapping[str, Any]) -> List[DebtItem]:
             )
 
     items += _instrumentation_debt(pack, decisions, required)
+    items += _caution_debt(pack, decisions)
 
     # --- Strategy-linkage derived debt ---
     for okr in pack.get("okrs") or []:
@@ -281,6 +282,62 @@ def derive_debt(pack: Mapping[str, Any]) -> List[DebtItem]:
                     )
                 )
 
+    return items
+
+
+def _caution_debt(
+    pack: Mapping[str, Any], decisions: List[Dict[str, Any]]
+) -> List[DebtItem]:
+    """Gaps that hold a decision back from ready without blocking it."""
+    items: List[DebtItem] = []
+    model = pack.get("operating_model")
+    if isinstance(model, dict) and not model.get("review_cadence"):
+        items.append(
+            DebtItem(
+                id="no_review_rhythm",
+                type="operating_rhythm",
+                severity="medium",
+                description="No review rhythm is set.",
+                affected_decisions=[d.get("id", "") for d in decisions],
+                recommended_fix="Set a regular review cadence.",
+            )
+        )
+
+    metrics = pack.get("metrics") or []
+    eventless = {m.get("id", "") for m in metrics if not m.get("depends_on")}
+    deprecated = {
+        m.get("id", "")
+        for m in metrics
+        if (m.get("status") or "").lower() == "deprecated"
+    }
+    for mid in sorted(eventless | deprecated):
+        used_by = [d.get("id", "") for d in decisions if mid in _refs_of(d)]
+        if not used_by:
+            continue
+        if mid in eventless:
+            items.append(
+                DebtItem(
+                    id=f"no_event_{mid}",
+                    type="instrumentation",
+                    severity="medium",
+                    description=f"Metric '{mid}' names no instrumentation event.",
+                    affected_metrics=[mid],
+                    affected_decisions=used_by,
+                    recommended_fix=f"Name the events '{mid}' is built from in depends_on.",
+                )
+            )
+        if mid in deprecated:
+            items.append(
+                DebtItem(
+                    id=f"deprecated_{mid}",
+                    type="definition",
+                    severity="medium",
+                    description=f"Metric '{mid}' is deprecated and still used by a decision.",
+                    affected_metrics=[mid],
+                    affected_decisions=used_by,
+                    recommended_fix=f"Replace '{mid}' in the decisions that use it.",
+                )
+            )
     return items
 
 

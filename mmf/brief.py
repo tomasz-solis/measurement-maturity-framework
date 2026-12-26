@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any, List, Mapping, Optional
 
+from .headline import closest_to_ready
 from .normalise import normalise_pack
 from .vertical_scoring import STRONG, WEAK, VerticalScore, score_vertical
 
@@ -54,12 +55,16 @@ def _risks(score: VerticalScore) -> List[str]:
     return out
 
 
-def _next_actions(score: VerticalScore) -> List[str]:
-    actions: List[str] = []
-    seen = set()
+def _next_actions(pack: Mapping[str, Any], score: VerticalScore) -> List[str]:
+    # The page leads with this, so the brief does too.
+    closest = closest_to_ready(pack, score)
+    actions: List[str] = [closest[0]] if closest else []
+    seen = set(actions)
     for item in score.debt[:3]:
+        if closest and item.id == "no_review_rhythm":
+            continue  # already the first action
         fix = (item.recommended_fix or "").strip()
-        if fix and fix not in seen:
+        if fix and fix not in seen and len(actions) < 3:
             actions.append(fix)
             seen.add(fix)
     # If debt did not supply enough concrete fixes, add weak-dimension prompts.
@@ -113,7 +118,7 @@ def build_brief(
     lines.append("")
 
     lines.append("## Recommended next actions")
-    actions = _next_actions(score)
+    actions = _next_actions(pack, score)
     if actions:
         lines += [f"{i}. {a}" for i, a in enumerate(actions, 1)]
     else:

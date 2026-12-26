@@ -169,6 +169,8 @@ pack_score = (1 - pack_floor_weight) * average_metric_score
            + pack_floor_weight * min_metric_score
 ```
 
+Metrics with `status: deprecated` are left out of both figures while any other metric exists.
+
 With the default `pack_floor_weight = 0.3`, that is 70% average quality and 30% weakest-metric floor. A pack is often one decision surface, and a plain average hides a single fragile metric too easily.
 
 A pack is decision-ready only if every active metric is. If any metric that is not `deprecated` scores under 80, the pack score is capped at 79 and the app names the weakest one. So a pack is never labelled above its best metric.
@@ -331,6 +333,6 @@ If you change them:
 
 ## Current limits
 
-No deduction today for deprecated status or missing upstream dependencies (`requires`). A deprecated metric does not hold back the pack cap.
+No deduction today for deprecated status or missing upstream dependencies (`requires`). A deprecated metric is left out of the pack score while any other metric exists.
 
 The three weight changes from the calibration study (`missing_sql` to about -10, `tier_v0` to about -5, `missing_accountable` to about -7.5) are on hold until a larger rater pool exists. They don't affect scoring now; they are recorded so the next study starts from a clear list of what was considered and deferred.

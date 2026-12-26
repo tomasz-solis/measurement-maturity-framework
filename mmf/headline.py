@@ -1,7 +1,8 @@
 """The verdict at the top of the page, for each view of the app.
 
 Pure functions: they turn finished scores into a headline, the reason behind it
-and the figures beside it. They score nothing and make no Streamlit calls.
+and the figures beside it. They make no Streamlit calls. The one score they run
+is on an in-memory copy of a pack, to check the advice before it is given.
 """
 
 from __future__ import annotations
@@ -14,8 +15,8 @@ from .components import issue_counts
 from .config import ScoringConfig
 from .cross_vertical import CrossVerticalView
 from .decision_map import DecisionView
-from .scoring import ScoreResult
-from .vertical_scoring import VerticalScore
+from .scoring import ScoreResult, counted_metrics
+from .vertical_scoring import NO_RHYTHM, VerticalScore, score_vertical
 
 # The longest reason that is marked whole. Anything longer marks only its lead-in.
 _LONGEST_MARK = 60
@@ -53,6 +54,7 @@ def vertical_verdict(
     metrics: ScoreResult,
     issues: List[Any],
     config: ScoringConfig,
+    pack: Mapping[str, Any],
 ) -> Verdict:
     """Say how many recurring decisions a v2 pack can back, and what to fix first."""
     ready, total = score.decisions_ready, score.decisions_total
@@ -74,7 +76,9 @@ def vertical_verdict(
             else f"{total - ready} of the recurring decisions in {name} "
             f"{'is' if total - ready == 1 else 'are'} not backed well enough yet."
         )
-        action, mark = _first_blocker(score, decisions)
+        action, mark = closest_to_ready(pack, score, config) or _first_blocker(
+            score, decisions
+        )
 
     ready_metrics = sum(
         config.get_threshold_label(m.score) == "Decision-ready"
@@ -123,13 +127,15 @@ def pack_verdict(
             figures=[_validation_figure(issues)],
         )
 
-    weakest = min(result.metric_scores, key=lambda m: m.score)
-    count = len(result.metric_scores)
+    counted = counted_metrics(result.metric_scores)
+    weakest = min(counted, key=lambda m: m.score)
+    count = len(counted)
+    kind = "metric" if count == len(result.metric_scores) else "active metric"
     if count == 1:
-        lead = f"Its one metric, {weakest.name}, scores {int(weakest.score)}."
+        lead = f"Its one {kind}, {weakest.name}, scores {int(weakest.score)}."
     else:
         lead = (
-            f"The weakest of {count} metrics, {weakest.name}, scores "
+            f"The weakest of {count} {kind}s, {weakest.name}, scores "
             f"{int(weakest.score)} and pulls the pack toward it."
         )
     action, mark = _first_metric_action(result)
@@ -199,6 +205,29 @@ def _first_fix(score: VerticalScore) -> Tuple[str, str]:
     return _marked("Fix first", fix) if fix else ("", "")
 
 
+def closest_to_ready(
+    pack: Mapping[str, Any],
+    score: VerticalScore,
+    config: Optional[ScoringConfig] = None,
+) -> Optional[Tuple[str, str]]:
+    """Name a decision whose only gap is the review rhythm, and what closing it gives."""
+    decision = next(
+        (d for d in score.decision_readiness if d.gaps == [NO_RHYTHM]), None
+    )
+    if decision is None:
+        return None
+    model = {**pack["operating_model"], "review_cadence": "set"}
+    reviewed = score_vertical({**pack, "operating_model": model}, config)
+    ready, total = reviewed.decisions_ready, reviewed.decisions_total
+    question = decision.question or decision.id
+    stop = "" if question.endswith(("?", ".", "!")) else "."
+    mark = "a regular review"
+    return (
+        f"Closest to ready: '{question}'{stop} It only lacks {mark}. "
+        f"Set one and {ready} of {total} {'is' if ready == 1 else 'are'} ready."
+    ), mark
+
+
 def _first_blocker(
     score: VerticalScore, decisions: Sequence[DecisionView]
 ) -> Tuple[str, str]:
@@ -219,7 +248,9 @@ def _first_metric_action(result: ScoreResult) -> Tuple[str, str]:
     """Name what keeps the weakest not-ready metric from being decision-ready."""
     metric = result.weakest_not_ready
     if metric is None:
-        return "Every metric has an owner, SQL and tests.", ""
+        if all(m.status.lower() == "deprecated" for m in result.metric_scores):
+            return "Every metric in this pack is deprecated.", ""
+        return "Every active metric has an owner, SQL and tests.", ""
     missing = [
         text
         for text, prefix in (

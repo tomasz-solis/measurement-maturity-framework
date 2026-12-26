@@ -36,6 +36,7 @@ def _vertical(pack: dict) -> Verdict:
         score_pack(clean),
         list(validation.issues),
         load_config(),
+        clean,
     )
 
 
@@ -67,24 +68,55 @@ def test_every_sample_marks_words_that_are_in_its_statement(path):
     assert "lab-mark" in call_html(verdict) or verdict.mark is None
 
 
-def test_a_blocking_gap_leads_as_the_first_fix():
+def _reviewed(name: str) -> dict:
+    """A sample with a review rhythm set, as the headline advises."""
+    pack = _load(name)
+    pack["operating_model"]["review_cadence"] = "monthly"
+    return pack
+
+
+def _with_a_deprecated_metric() -> dict:
+    """A healthy pack held back only by a deprecated metric."""
+    pack = _load("onboarding_measurement_ready")
+    pack["metrics"][0]["status"] = "deprecated"
+    return pack
+
+
+def test_a_decision_that_only_lacks_a_review_leads():
     verdict = _vertical(_load("search_decision_gap"))
 
     assert verdict.headline == "0 of 2 decisions ready"
+    assert (
+        "Closest to ready: 'Where should we invest to improve relevance next?' "
+        "It only lacks a regular review. Set one and 1 of 2 is ready."
+    ) in verdict.statement
+    assert verdict.mark == "a regular review"
+
+
+def test_following_that_advice_gives_the_promised_count():
+    assert _vertical(_reviewed("search_decision_gap")).headline == (
+        "1 of 2 decisions ready"
+    )
+    assert "Set one and 2 of 2 are ready." in (
+        _vertical(_load("reporting_operating_gap")).statement
+    )
+
+
+def test_a_blocking_gap_leads_as_the_first_fix():
+    verdict = _vertical(_reviewed("search_decision_gap"))
+
     assert "Fix first: define 'query_understanding_score'" in verdict.statement
     assert verdict.mark == "'query_understanding_score'"
 
 
 def test_with_no_blocking_gap_the_decision_names_its_own_reason():
-    """This pack has no debt at all, yet neither decision is ready."""
-    verdict = _vertical(_load("reporting_operating_gap"))
+    verdict = _vertical(_with_a_deprecated_metric())
 
-    assert verdict.headline == "0 of 2 decisions ready"
-    assert verdict.mark == "there is no clear review rhythm"
+    assert "What holds it back: uses deprecated metric(s)" in verdict.statement
 
 
 def test_an_unrelated_gap_is_not_blamed_for_the_verdict():
-    pack = _load("reporting_operating_gap")
+    pack = _with_a_deprecated_metric()
     pack["measurement_debt"] = [
         {
             "id": "x",
@@ -141,3 +173,13 @@ def test_text_from_a_pack_is_escaped():
 
     assert "<b>" not in html and "<i>" not in html
     assert "lab-mark" in html
+
+
+def test_a_deprecated_metric_is_not_named_as_the_weakest():
+    verdict = _pack(
+        _metric("Good"),
+        _metric("Old", status="deprecated", accountable="", sql={}, tests=[]),
+    )
+
+    assert "Its one active metric, Good," in verdict.statement
+    assert "Every active metric has an owner, SQL and tests." in verdict.statement

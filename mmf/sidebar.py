@@ -60,6 +60,7 @@ _PREFERRED_EXAMPLE_ORDER = tuple(_EXAMPLE_METADATA)
 # The pack shown before anything is uploaded. A pack with gaps shows what the
 # review finds; a healthy one would open on a page with nothing to report.
 DEFAULT_SAMPLE_FILE = "search_decision_gap.yaml"
+TEMPLATE_FILE = "vertical_measurement_pack_template.yaml"
 
 
 def repo_root() -> Path:
@@ -131,42 +132,32 @@ def load_sidebar_examples() -> list[SidebarExample]:
     return examples
 
 
-def render_sidebar_examples(examples: Sequence[SidebarExample]) -> None:
-    """Render the sidebar section that exposes downloadable example packs."""
+def render_sidebar_examples(sample: Optional[SidebarExample]) -> None:
+    """Offer the sample on screen and the blank template as downloads."""
     st.markdown("---")
-    st.subheader("Example Packs")
-
-    if not examples:
-        st.markdown(
-            (
-                '<p class="mmf-sidebar-note">'
-                "No example packs found in ./examples "
-                "(add one there to expose it in the app)."
-                "</p>"
-            ),
-            unsafe_allow_html=True,
+    st.subheader("Sample Pack")
+    st.markdown(
+        '<p class="mmf-sidebar-note">'
+        "The samples are made up. Download the one picked above, "
+        "or start from the blank template."
+        "</p>",
+        unsafe_allow_html=True,
+    )
+    if sample is not None:
+        render_download_button(
+            label="Download this sample",
+            data=sample.content,
+            file_name=sample.file_name,
+            mime="text/yaml",
         )
-    else:
-        st.markdown(
-            (
-                '<p class="mmf-sidebar-note">'
-                "Download one of the repo examples, then upload it here or adapt it locally."
-                "</p>"
-            ),
-            unsafe_allow_html=True,
+    template = read_text_if_exists(repo_root() / "templates" / TEMPLATE_FILE)
+    if template is not None:
+        render_download_button(
+            label="Download the blank template",
+            data=template.encode("utf-8"),
+            file_name=TEMPLATE_FILE,
+            mime="text/yaml",
         )
-        for example in examples:
-            render_download_button(
-                label=example.label,
-                data=example.content,
-                file_name=example.file_name,
-                mime="text/yaml",
-            )
-            if example.description:
-                st.markdown(
-                    f'<p class="mmf-sidebar-example-copy">{example.description}</p>',
-                    unsafe_allow_html=True,
-                )
 
 
 def default_sample_index(examples: Sequence[SidebarExample]) -> int:
