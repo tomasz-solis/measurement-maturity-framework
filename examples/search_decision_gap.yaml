@@ -81,9 +81,9 @@ metrics:
     tier: V1
     status: active
     accountable: Search Product Team
-    description: Average click-through rate across returned result lists.
+    description: Clicked result impressions as a share of all result impressions.
     unit: percent
-    grain: search_session
+    grain: result_impression
     direction: higher_is_better
     linked_okrs: [search_okr_1]
     linked_decisions: [improve_search_relevance]
