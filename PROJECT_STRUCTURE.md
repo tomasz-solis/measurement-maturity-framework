@@ -29,6 +29,7 @@
 | `mmf/mermaid.py` | Strategy graph |
 | `mmf/headline.py` | The verdict at the top of each view |
 | `mmf/quick_check.py` | The six-answer check of one decision |
+| `mmf/views/` | The page views: v1 pack, v2 vertical pack, comparison |
 | `mmf/layout.py`, `mmf/components.py`, `mmf/sidebar.py` | Streamlit rendering helpers |
 | `mmf/config.py` | Default deductions, thresholds, config validation |
 
