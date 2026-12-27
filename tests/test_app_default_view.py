@@ -9,7 +9,7 @@ import streamlit
 import yaml
 from streamlit.testing.v1 import AppTest
 
-from mmf import sidebar
+from mmf import score_pack, sidebar
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -170,3 +170,70 @@ class TestPageNotes:
         assert any(
             note.value.startswith("Based only on your answers.") for note in app.caption
         )
+
+
+# One complete metric and one with no owner, SQL or tests.
+V1_PACK = {
+    "pack": {"id": "demo", "name": "Demo pack", "schema_version": "1.0"},
+    "metrics": [
+        {
+            "id": "conversion",
+            "name": "Conversion",
+            "tier": "V1",
+            "status": "active",
+            "accountable": "Growth team",
+            "description": "Orders per visit.",
+            "grain": "visit",
+            "unit": "percent",
+            "sql": {"value": "select 1"},
+            "tests": [{"type": "not_null"}],
+        },
+        {"id": "revenue", "name": "Revenue", "tier": "V0", "status": "active"},
+    ],
+}
+
+
+def _review(monkeypatch: pytest.MonkeyPatch, pack: dict) -> AppTest:
+    """Open the review page as if this pack had been uploaded."""
+    upload = _Upload("pack.yaml", yaml.safe_dump(pack).encode("utf-8"))
+    monkeypatch.setattr(streamlit, "file_uploader", lambda *args, **kwargs: upload)
+    app = AppTest.from_file(APP_PATH, default_timeout=120).run()
+    assert not app.exception
+    return app
+
+
+class TestV1PackPage:
+    """An uploaded v1 metric pack gets its own review page."""
+
+    def test_the_page_shows_the_score_and_the_weak_metric(self, monkeypatch):
+        app = _review(monkeypatch, V1_PACK)
+
+        text = _page_text(app)
+        for section in ("Validation", "Scoring", "Suggestions", "Strategy Tree"):
+            assert f">{section}</h2>" in text
+        assert "The weakest of 2 metrics, Revenue," in text
+
+        shown = {metric.label: metric.value for metric in app.metric}
+        score = score_pack(V1_PACK)
+        assert shown["Pack Score"] == f"{score.pack_score:.2f}"
+        assert shown["Weakest Metric"] == f"{score.min_metric_score:.0f}"
+        assert shown["Total metrics"] == "2"
+
+    def test_only_the_weak_metric_gets_warnings(self, monkeypatch):
+        app = _review(monkeypatch, V1_PACK)
+
+        warned = {
+            group.label: " ".join(note.value for note in group.warning)
+            for group in app.expander
+        }
+        assert not warned["[Good] Conversion - conversion"]
+        for gap in ("accountable", "Add SQL", "basic tests"):
+            assert gap in warned["[Fix] Revenue - revenue"]
+
+    def test_the_strategy_tree_needs_a_strategy_board(self, monkeypatch):
+        without = _review(monkeypatch, V1_PACK)
+        assert "No strategy defined in this pack." in [c.value for c in without.caption]
+        assert not without.get("iframe")
+
+        drawn = _review(monkeypatch, {**V1_PACK, "strategy_board": {"pillars": []}})
+        assert len(drawn.get("iframe")) == 1
